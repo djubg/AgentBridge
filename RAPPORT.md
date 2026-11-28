@@ -11,6 +11,19 @@
 
 Le diagnostic reflète la dernière observation de chaque processus connecté à la même base locale. L’autorisation effective reste vérifiée à chaque appel de lecture. L’essai natif porte sur un seul lancement de Claude Desktop et le mode Chat. Le test local de démarrage utilise sa propre base temporaire.
 
+### Installation, mise à niveau et désinstallation
+
+Un cycle complet sous Windows 11 x64 (build 26300), le 28 novembre 2026. Les Setup standard 0.1.5 et 0.1.6 ont tourné silencieusement sous le même compte et dans le même répertoire temporaire, avec les clients de test fermés pendant l’opération. L’installateur a utilisé des profils isolés. Le contrôle a vérifié l’entrée de désinstallation Windows avant le test, entre les deux installations et après le retrait.
+
+| Étape | Résultat vérifié |
+| --- | --- |
+| Installation 0.1.5 | Binaire 0.1.5, raccourci du menu Démarrer, entrée Windows et raccordements Codex, Claude Desktop et Cursor. Des entrées MCP tierces étaient déjà présentes dans les trois profils de test. |
+| Mise à niveau 0.1.6 | Binaire 0.1.6, une seule entrée Windows et une migration SQLite additive. Réglages, autorisation manuelle, tâche clôturée, journal et relevé conservés. Les trois fichiers de configuration MCP sont identiques avant et après la mise à niveau. |
+| Reprise après mise à niveau | Le binaire installé relit les trois fichiers du relevé créé en 0.1.5. Le nouveau parcours détecte précisément un ajout, une modification et une suppression. |
+| Désinstallation 0.1.6 | Binaires, raccourci et entrée Windows retirés. Un seul retrait des raccordements, retour du TOML de test à ses octets d’origine et conservation des entrées JSON tierces. Base intègre, relevé, historique, réglages et fichier ajouté au répertoire d’installation conservés. |
+
+Les configurations habituelles des trois clients ont été comparées avant et après l’essai. Le cycle couvre le raccordement sur disque. L’exécution dans les clients est couverte par les essais séparés de ce rapport. Le Setup 0.1.6 est fourni sans signature Authenticode.
+
 ### Relevé différentiel et relevé complet dans Codex
 
 Mesure effectuée avec Codex App Server 0.172.0 et le serveur Windows AgentBridge 0.1.6. Un seul dossier temporaire autorisé contient 240 fichiers fictifs. Le banc recrée une référence avant chaque essai et conserve 240 fichiers après les changements. Le scénario court effectue un ajout, une modification et une suppression. Le scénario étendu effectue 40 opérations de chaque type. Les noms, tailles et dates sont fixés pour rendre l’essai reproductible.
@@ -29,6 +42,19 @@ Commande de reproduction depuis les sources et le binaire empaqueté de la 0.1.6
 ```powershell
 uv run --locked python packaging\benchmark_snapshots_codex.py --csv mesures\reproduction-releves-codex.csv
 ```
+
+### Tokens des relevés dans Codex
+
+Deux paires de tours isolés dans Codex CLI 0.172.0 avec GPT-6.2-Sol et un effort bas. Le binaire AgentBridge 0.1.6 relit un dossier autorisé de 72 fichiers fictifs, avec un ajout, une modification et une suppression. L’ordre des vues est `full`, `changes`, puis `changes`, `full`. Chaque tour reçoit la même consigne sur les trois compteurs de changements. Seul le paramètre de vue change dans l’appel.
+
+Pour reproduire le scénario, créez une référence par tour dans une base temporaire et désactivez le cache AgentBridge. Utilisez les fichiers `fichier-000.txt` à `fichier-071.txt`, avec une date commune. Supprimez le premier, changez la taille de `fichier-001.txt` et ajoutez `fichier-072.txt`. Pour chaque essai `full`, actualisez le relevé au SDK avant le tour. Pour `changes`, le tour effectue cette actualisation. Limitez Codex à `compare_metadata`, avec une page de 100, et demandez un objet JSON contenant les trois compteurs. Les quatre réponses étaient exactes. Le JSONL et SQLite confirment un seul appel réussi et la taille du texte MCP par tour. Le CSV inclut les tokens d’entrée, leur part en cache et les durées. [Quatre essais](mesures/0.1.6-releves-tokens-codex.csv).
+
+| Paire | Texte MCP `full` → `changes` | Tokens totaux `full` → `changes` | Écart total | Entrée hors cache `full` → `changes` |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 7 312 → 320 octets | 45 902 → 45 892 | −10 | 15 559 → 15 554 |
+| 2 | 7 312 → 320 octets | 30 295 → 45 912 | +15 617 | 1 745 → 15 604 |
+
+Le texte MCP a baissé de 95,6 % dans les deux paires. Les compteurs de Codex couvrent l’ensemble du tour et varient fortement dans la deuxième paire, y compris l’entrée hors cache. Deux paires ne permettent ni d’isoler cette variation ni d’établir une économie de tokens pour ce scénario. Aucun coût, gain de quota ou allongement d’un chat n’a été mesuré. Claude et les autres clients n’ont pas été mesurés sur ce scénario.
 
 ## Version 0.1.5 — Profil Claude Desktop et dossiers de session
 
@@ -73,7 +99,7 @@ Lorsque le client annonce `roots/list`, AgentBridge vérifie les racines locales
 
 Le serveur 0.1.3 compilé a inventorié les 13 modules Python de `agentbridge/` avec `search_files`. Le précontrôle sans modèle a comparé trois pages par vue, à cinq résultats maximum par page. Les chemins, leur ordre, le total, les exclusions et la fin de pagination concordent. Le texte cumulé passe de 1 673 à 489 octets, soit 70,8 % de moins sur les trois pages.
 
-Quatre sessions Codex CLI 0.172.0 éphémères ont exécuté deux paires dans l’ordre `metadata`, `paths`, puis `paths`, `metadata`. Chaque session a utilisé GPT-6.2-Sol avec l’effort bas, une base temporaire, le cache AgentBridge désactivé et une page de 100 résultats au maximum. Pour chaque tour, le JSONL et le journal SQLite confirment un seul appel réussi à `agentbridge.search_files`. Les quatre réponses finales correspondent à l’inventaire local trié. [CSV des quatre essais](dist/0.1.3/banc-codex.csv).
+Quatre sessions Codex CLI 0.172.0 éphémères ont exécuté deux paires dans l’ordre `metadata`, `paths`, puis `paths`, `metadata`. Chaque session a utilisé GPT-6.2-Sol avec l’effort bas, une base temporaire, le cache AgentBridge désactivé et une page de 100 résultats au maximum. Pour chaque tour, le JSONL et le journal SQLite confirment un seul appel réussi à `agentbridge.search_files`. Les quatre réponses finales correspondent à l’inventaire local trié. [CSV des quatre essais](mesures/0.1.3-inventaire-tokens-codex.csv).
 
 | Mesure | Vue `metadata` | Vue `paths` | Écart observé |
 | --- | ---: | ---: | ---: |
@@ -86,6 +112,8 @@ Quatre sessions Codex CLI 0.172.0 éphémères ont exécuté deux paires dans l�
 | Tokens d’entrée et de sortie, médiane | 30 901 | 30 358 | −543, soit −1,8 % |
 
 Les écarts de tokens totaux sont de −531 et −555 pour les deux paires. Les octets mesurent le texte UTF‑8 renvoyé par AgentBridge. Les tokens couvrent le tour complet, dont les instructions du client et la réponse du modèle. Les durées incluent le lancement de la CLI et le modèle. Deux paires sur un inventaire donnent une mesure de ce scénario. Le compte utilisé ne fournit aucune mesure de coût pour ces tours.
+
+Commande à exécuter depuis les sources et le binaire empaqueté de la 0.1.3.
 
 ```powershell
 uv run --locked python packaging\benchmark_codex.py --scope agentbridge --pattern '*.py' --pairs 2 --csv dist\0.1.3\banc-codex.csv
@@ -195,6 +223,6 @@ Les deux résultats correspondent à la taille relevée sur disque pour chacun d
 ## Limites vérifiées
 
 - La mesure couvre les appels reçus par les outils AgentBridge après validation des arguments. Le client peut exécuter d’autres opérations hors de ce périmètre. Les données de facturation, quotas et tokens ne figurent pas dans ces réponses MCP.
-- Les séquences répétées recommandent des outils déterministes. La 0.1.2 permet la validation et la réutilisation du workflow intégré de métadonnées. La création automatique de nouveaux workflows, l’exécution par API d’applications ou par interface Windows et les réponses différentielles restent à développer.
+- Les séquences répétées recommandent des outils déterministes. La 0.1.2 permet la validation et la réutilisation du workflow intégré de métadonnées. Les réponses différentielles sont disponibles depuis la 0.1.4. La création automatique de nouveaux workflows et l’exécution par API d’applications ou interface Windows restent à développer.
 - Le cache des métadonnées est propre à chaque processus et peut conserver un instantané pendant 12 secondes. L’arrêt d’urgence et les permissions sont lus dans SQLite. Une opération en cours qui détecte un changement de réglages écarte son résultat avant de le transmettre.
 - Les autorisations sont propres aux profils configurés. La sécurité du compte Windows et du client reste applicable, notamment au partage des métadonnées avec le fournisseur du modèle lorsque le client le consulte.

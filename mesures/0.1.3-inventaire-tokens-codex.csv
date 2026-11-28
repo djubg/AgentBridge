@@ -1,0 +1,5 @@
+﻿paire;vue;modèle;fichiers;appels;octets_mcp;durée_s;tokens_entrée;tokens_entrée_cache;tokens_entrée_hors_cache;tokens_sortie;tokens_total
+1;metadata;gpt-6.2-sol;13;1;1443;9.757;30755;14976;15779;152;30907
+1;paths;gpt-6.2-sol;13;1;259;6.741;30244;14976;15268;132;30376
+2;paths;gpt-6.2-sol;13;1;259;7.157;30226;14976;15250;114;30340
+2;metadata;gpt-6.2-sol;13;1;1443;7.89;30749;14976;15773;146;30895

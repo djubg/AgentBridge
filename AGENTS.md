@@ -32,10 +32,13 @@ Utiliser AgentBridge pour les vérifications de métadonnées utiles à sa propr
 | 2 · Distribution | Validation | Paquet Windows et extension Claude 0.1.4 | Terminée | 61 tests passent. Setup standard et portable, onze outils au SDK, audit de quatre artefacts via le serveur installé dans Codex. Voir `RAPPORT.md`. |
 | 2 · Intégrations | Amélioration | Diagnostic des dossiers de session dans Connexions | Terminée en 0.1.6 | Claude Desktop réel affiche sa configuration active, un processus et l’absence de capacité d’annonce. Le compteur revient à zéro après fermeture. 66 tests passent. |
 | 3 · Mesure | Validation | Comparer les vues des relevés dans Codex | Terminée en 0.1.6 | Deux scénarios sur 240 fichiers, cinq paires chacun. 98,7 % de texte MCP en moins pour 3 changements et 75,9 % pour 120. Mesure sans modèle. |
+| 2 · Distribution | Validation | Cycle standard Windows 11 x64 | Terminée | Un cycle 0.1.5 → 0.1.6 préserve les réglages, l’autorisation, la tâche et le relevé. Le retrait préserve la base et retire les raccordements gérés. |
+| 3 · Mesure | Validation | Tokens des relevés différentiels dans Codex | Terminée | Quatre tours sur 72 fichiers. 7 312 → 320 octets MCP. Écarts de −10 et +15 617 tokens totaux, économie non établie. |
+| 2 · Distribution | Amélioration | Simplifier le dépôt GitHub | Terminée | Le README donne accès au Setup 0.1.6, à une consigne à essayer et aux mesures. Les détails d’utilisation et de construction sont dans le guide. |
 
 ## Feuille de route — Réduire les tokens dans Codex
 
-Le contrôle de livraison a réduit les appels MCP de 4 à 1. Sur cette paire d’essais, l’écart total a été de 30 tokens. La prochaine version vise le texte transmis au modèle et mesurera le résultat sur des tâches réelles. Voir `RAPPORT.md` pour le point de référence.
+Le contrôle de livraison a réduit les appels MCP de 4 à 1. Sur cette paire d’essais, l’écart total a été de 30 tokens. L’inventaire 0.1.3 et le relevé 0.1.6 mesurent l’effet de réponses plus courtes sur des tours Codex. Voir `RAPPORT.md` pour les résultats.
 
 | Priorité | Type | Version prévue | Tâche | Critère de validation |
 | --- | --- | --- | --- | --- |
@@ -72,15 +75,17 @@ Les 55 tests source passent avec le test Codex réel isolé activé. Le profil C
 | 1 | Correction | Raccorder AgentBridge au profil Claude Desktop actif | Terminée en 0.1.5 | Le Setup cible le profil `Claude-Data` lorsque celui-ci existe. L’installation et la désinstallation isolées préservent le profil historique et les entrées tierces. 63 tests passent. |
 | 2 | Amélioration | Expliquer l’accès aux dossiers dans l’écran Connexions | Terminée en 0.1.6 | L’écran distingue l’entrée, les processus, le dernier état des dossiers et le nombre d’autorisations manuelles. Le cas Claude Desktop est vérifié sur le binaire Windows. |
 | 3 | Validation | Mesurer l’intérêt des relevés différentiels dans Codex | Terminée en 0.1.6 | 3 → 1 appels avec 3 changements et 3 → 2 avec 120. Script, CSV et limites dans `RAPPORT.md`. |
-| 4 | Ajout proposé | Exporter un relevé ou ses différences depuis AgentBridge | À arbitrer | Export local à la demande avec chemins relatifs et séparation des ajouts, modifications et suppressions. |
+| 4 | Validation | Vérifier l’installation, la mise à niveau et la désinstallation | Terminée en 0.1.6 | Cycle standard vérifié sous Windows 11 x64 et reprise d’un relevé 0.1.5 confirmée. |
+| 4 | Validation | Mesurer la reprise d’un dossier sur plusieurs tours | À faire | Utiliser les mêmes changements et consignes sur plusieurs tours Codex. Mesurer réponses MCP, tokens totaux et hors cache. Répéter dans Claude si l’hôte expose des compteurs comparables. |
+| 5 | Ajout proposé | Exporter un relevé ou ses différences depuis AgentBridge | À arbitrer | Export local à la demande avec chemins relatifs et séparation des ajouts, modifications et suppressions. |
 | 5 | Amélioration proposée | Signer le Setup Windows | À arbitrer | Identifier un mode de signature et vérifier le nom de l’éditeur affiché par Windows sur le paquet signé. |
 
 ### Cible proposée pour la 1.0
 
 | Sujet | 0.1.6 disponible | Objectif pour la 1.0 |
 | --- | --- | --- |
-| Installation et mise à niveau | Setup local, raccordement automatique des clients détectés et parcours Windows 11 déjà validés par étapes. | Publier le Setup et les notes de version sur GitHub. Vérifier en chaîne une installation propre, une mise à niveau qui conserve les réglages et une désinstallation propre. Décider de la signature du Setup avant la diffusion. |
+| Installation et mise à niveau | Setup dans les versions GitHub, raccordement automatique des clients détectés et cycle de mise à niveau validé sous Windows 11. | Décider de la signature du Setup avant la diffusion. |
 | Intégrations | Codex peut transmettre le dossier approuvé. Le mode Chat Claude Desktop testé demande une autorisation AgentBridge propre au dossier. | Annoncer une matrice de compatibilité vérifiée par client et rendre explicites les autorisations qui dépendent de l’hôte. Pour Codex, conserver un parcours qui se limite à l’installation pour les dossiers déjà approuvés. |
-| Relevés et mesures | Relevés complets et différentiels via MCP. Les volumes de réponse sont mesurés dans Codex. | Stabiliser les comportements de pagination et de conservation. Décider si l’export local des relevés mérite d’entrer dans la 1.0. Mesurer les tokens séparément si une économie de tokens doit être annoncée. |
+| Relevés et mesures | Relevés complets et différentiels via MCP. Les volumes de réponse et les tokens de quatre tours de comparaison sont mesurés dans Codex. | Stabiliser la pagination et la conservation. Décider si l’export local entre dans la 1.0. Mesurer la reprise du même dossier sur plusieurs tours avant d’annoncer un gain de tokens. |
 
-Première action de la phase suivante. Figer le périmètre de la 1.0 en validant le parcours installation, mise à niveau et désinstallation sur Windows 11, puis décider de l’export et de la signature. Cursor Desktop reste hors du plan actif. Windows 10 reste couvert par les retours utilisateurs.
+Première action de la phase suivante. Définir un scénario de reprise du même dossier sur plusieurs tours Codex, puis relever les tokens et les réponses MCP par tour. L’export et la signature restent à arbitrer pour la 1.0. Cursor Desktop reste hors du plan actif. Windows 10 reste couvert par les retours utilisateurs.
