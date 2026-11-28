@@ -46,6 +46,8 @@ Demandez à votre agent de relever les changements d’un dossier autorisé. `co
 
 Le format v1 conserve les chemins relatifs, tailles, dates de modification et différences dans SQLite. Les relevés persistent entre sessions, avec un maximum de 16 dossiers ou sous-dossiers par profil. **Effacer l’historique** les efface. Retirer un dossier autorisé efface ses relevés. Le comparateur parcourt les fichiers sans lire leur contenu. Un renommage apparaît comme une suppression et un ajout. Un changement de contenu qui conserve la même taille et la même date de modification peut échapper à la comparaison.
 
+Les mesures dans Codex couvrent les appels et la taille des réponses lorsque seul le détail des changements est nécessaire. [Banc reproductible et résultats](RAPPORT.md#relevé-différentiel-et-relevé-complet-dans-codex).
+
 ### Réutiliser une lecture groupée
 
 Dans **Optimisation → Workflow · Métadonnées par lot v1**, sélectionnez le profil client puis cliquez sur **Tester et valider**. AgentBridge vérifie les résultats sur deux jeux de fichiers fictifs et conserve la validation pour ce profil. Le client peut alors appeler `run_workflow` avec le `root_id` d’un dossier autorisé et les chemins relatifs. Les éléments en échec sont retentés à l’unité. La réponse indique le nombre d’erreurs initiales, de reprises et d’erreurs restantes. Vous pouvez retirer la validation depuis le même écran.

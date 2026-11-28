@@ -11,6 +11,25 @@
 
 Le diagnostic reflète la dernière observation de chaque processus connecté à la même base locale. L’autorisation effective reste vérifiée à chaque appel de lecture. L’essai natif porte sur un seul lancement de Claude Desktop et le mode Chat. Le test local de démarrage utilise sa propre base temporaire.
 
+### Relevé différentiel et relevé complet dans Codex
+
+Mesure effectuée avec Codex App Server 0.172.0 et le serveur Windows AgentBridge 0.1.6. Un seul dossier temporaire autorisé contient 240 fichiers fictifs. Le banc recrée une référence avant chaque essai et conserve 240 fichiers après les changements. Le scénario court effectue un ajout, une modification et une suppression. Le scénario étendu effectue 40 opérations de chaque type. Les noms, tailles et dates sont fixés pour rendre l’essai reproductible.
+
+Chaque scénario comprend cinq essais appariés. `compare_metadata(view="changes")` actualise le relevé et renvoie les changements. `compare_metadata(view="full")` relit ensuite le même relevé actualisé. La limite de 100 éléments par page est identique pour les deux vues. Le banc vérifie le contenu de chaque page, le type de chaque changement et le relevé complet contre l’état du dossier. Le journal SQLite confirme le nombre d’appels et le nombre d’octets de texte MCP. [CSV des essais](mesures/0.1.6-releves-codex.csv).
+
+| Changements sur 240 fichiers | Appels, complet → différentiel | Octets UTF‑8, complet → différentiel | Réduction du texte |
+| --- | ---: | ---: | ---: |
+| 3 | 3 → 1 | 24 376 → 321 | 98,7 % |
+| 120 | 3 → 2 | 24 385 → 5 887 | 75,9 % |
+
+Les cinq paires de chaque scénario donnent les mêmes chiffres. Un second passage indépendant a produit un CSV identique octet pour octet. La création de la référence est hors mesure. La vue complète fournit les métadonnées de tous les fichiers et la vue différentielle fournit les chemins et catégories des changements. La mesure porte sur le texte UTF‑8 des réponses, hors enveloppe de protocole. Le banc n’effectue aucun tour de modèle et ne mesure ni tokens, ni délais. Les résultats dépendent du volume de changements et de la longueur des chemins.
+
+Commande de reproduction depuis les sources et le binaire empaqueté de la 0.1.6.
+
+```powershell
+uv run --locked python packaging\benchmark_snapshots_codex.py --csv mesures\reproduction-releves-codex.csv
+```
+
 ## Version 0.1.5 — Profil Claude Desktop et dossiers de session
 
 | Vérification sous Windows 11 x64 | Résultat du 28 novembre 2026 |
