@@ -1,5 +1,16 @@
 # Validation d’AgentBridge
 
+## Version 0.1.6 — Diagnostic des dossiers de session
+
+| Vérification sous Windows 11 x64 | Résultat du 28 novembre 2026 |
+| --- | --- |
+| Connexions dans AgentBridge | L’écran affiche l’entrée MCP configurée, le nombre de processus actifs, le dernier état des dossiers observé par processus et le nombre d’autorisations manuelles. |
+| Claude Desktop 6.28899.6 | Claude Desktop a lancé le serveur temporaire 0.1.6 à l’ouverture d’un chat vide. L’écran Windows compilé affichait **Configurée**, un processus actif et l’absence de la capacité des dossiers de session. Il a affiché zéro processus après la fermeture de Claude. Zéro appel d’outil, zéro autorisation manuelle et aucun tour de modèle. Le fichier Claude d’origine a été restauré octet pour octet. |
+| Compatibilité des sessions | 66 tests passent, dont Codex App Server isolé, le cas Claude au SDK et la coexistence avec une ancienne session SQLite. Le diagnostic enregistre un état par processus, sans chemin ni identifiant de chat. |
+| Distribution | Onze outils vérifiés sur le Setup en extraction portable et le MCPB extrait. Le binaire MCPB a la même empreinte SHA-256 que le serveur Windows. Une lecture `batch_metadata` dans Codex a confirmé les tailles de l’interface, du serveur, du Setup et du MCPB, respectivement 8 092 993, 8 098 113, 22 878 734 et 28 973 071 octets. |
+
+Le diagnostic reflète la dernière observation de chaque processus connecté à la même base locale. L’autorisation effective reste vérifiée à chaque appel de lecture. L’essai natif porte sur un seul lancement de Claude Desktop et le mode Chat. Le test local de démarrage utilise sa propre base temporaire.
+
 ## Version 0.1.5 — Profil Claude Desktop et dossiers de session
 
 | Vérification sous Windows 11 x64 | Résultat du 28 novembre 2026 |

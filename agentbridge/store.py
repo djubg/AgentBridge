@@ -49,6 +49,9 @@ class Store:
                 CREATE TABLE IF NOT EXISTS sessions (
                     id TEXT PRIMARY KEY, client TEXT NOT NULL, seen REAL NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS session_workspaces (
+                    session_id TEXT PRIMARY KEY, state TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS tasks (
                     id TEXT PRIMARY KEY, client TEXT NOT NULL, started REAL NOT NULL,
                     finished REAL, success INTEGER, retries INTEGER
@@ -217,6 +220,7 @@ class Store:
         session = uuid4().hex
         with self.connection() as db:
             db.execute("DELETE FROM sessions WHERE seen < ?", (time.time() - 60,))
+            db.execute("DELETE FROM session_workspaces WHERE session_id NOT IN (SELECT id FROM sessions)")
             db.execute("INSERT INTO sessions VALUES (?,?,?)", (session, client, time.time()))
         return session
 
@@ -226,12 +230,29 @@ class Store:
 
     def end_session(self, session: str) -> None:
         with self.connection() as db:
+            db.execute("DELETE FROM session_workspaces WHERE session_id=?", (session,))
             db.execute("DELETE FROM sessions WHERE id=?", (session,))
 
-    def active_clients(self) -> dict[str, int]:
+    def observe_workspaces(self, session: str, state: str) -> None:
         with self.connection() as db:
-            return dict(db.execute("SELECT client,count(*) FROM sessions WHERE seen>=? GROUP BY client",
-                                   (time.time() - 16,)).fetchall())
+            db.execute("INSERT OR REPLACE INTO session_workspaces SELECT id, ? FROM sessions WHERE id=?", (state, session))
+
+    def active_session_diagnostics(self) -> dict[str, dict[str, int]]:
+        by_client: dict[str, dict[str, int]] = {}
+        with self.connection() as db:
+            for client, state, count in db.execute("""
+                    SELECT s.client, coalesce(w.state,'pending'), count(*) FROM sessions s
+                    LEFT JOIN session_workspaces w ON w.session_id=s.id
+                    WHERE s.seen>=? GROUP BY 1,2 ORDER BY 1,2""", (time.time() - 16,)):
+                by_client.setdefault(client, {})[state] = count
+        return by_client
+
+    def active_clients(self) -> dict[str, int]:
+        return {client: sum(states.values()) for client, states in self.active_session_diagnostics().items()}
+
+    def grant_counts(self) -> dict[str, int]:
+        with self.connection() as db:
+            return dict(db.execute("SELECT client, count(*) FROM grants GROUP BY client").fetchall())
 
     def metrics(self) -> dict:
         with self.connection() as db:

@@ -108,24 +108,30 @@ def _trusted_codex_workspace(directory: Path) -> Path | None:
     return None
 
 
-async def client_workspaces(session, codex_metadata: dict | None = None) -> list[Path]:
+async def client_workspaces(session, *, codex: bool = False,
+                            codex_metadata: dict | None = None) -> tuple[list[Path], str]:
     if not session.check_client_capability(ROOTS_CAPABILITY):
+        if not codex:
+            return [], "unsupported"
         state = (codex_metadata or {}).get(CODEX_SANDBOX_STATE)
         uri = state.get("sandboxCwd") if isinstance(state, dict) else None
+        if not isinstance(uri, str) or not uri:
+            return [], "empty"
         # The process cwd can be overridden independently of the Codex turn.
-        directory = _file_uri(uri) if isinstance(uri, str) else None
-        if directory is None:
-            return []
-        trusted = _trusted_codex_workspace(directory)
-        return [trusted] if trusted is not None else []
+        directory = _file_uri(uri)
+        trusted = _trusted_codex_workspace(directory) if directory is not None else None
+        return ([trusted], "ready") if trusted is not None else ([], "rejected")
     try:
         with anyio.fail_after(3):
             roots = await session.list_roots()
     except (McpError, TimeoutError, ValueError):
-        return []
+        return [], "query_failed"
+    if not roots.roots:
+        return [], "empty"
     if len(roots.roots) > 64:
-        return []
-    return [path for root in roots.roots if (path := _file_uri(str(root.uri))) is not None]
+        return [], "rejected"
+    validated = [path for root in roots.roots if (path := _file_uri(str(root.uri))) is not None]
+    return validated, "ready" if validated else "rejected"
 
 
 class WorkspaceRoots:

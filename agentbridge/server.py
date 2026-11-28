@@ -2,6 +2,7 @@
 
 from contextlib import asynccontextmanager
 from functools import partial
+from sqlite3 import Error as SQLiteError
 from typing import Annotated, Literal
 
 import anyio
@@ -12,7 +13,7 @@ from pydantic import Field
 
 from .engine import Engine
 from .store import BridgeError, auto_workspace_setting
-from .workspace import CODEX_SANDBOX_STATE, WorkspaceRoots, client_workspaces
+from .workspace import CODEX_SANDBOX_STATE, ROOTS_CAPABILITY, WorkspaceRoots, client_workspaces
 
 Relative = Annotated[str, Field(max_length=1024)]
 TaskId = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
@@ -21,8 +22,34 @@ Cursor = Annotated[str, Field(max_length=32)]
 MetadataPaths = Annotated[list[Relative], Field(min_length=1, max_length=50)]
 
 
-class CodexMCP(FastMCP):
+class AgentBridgeMCP(FastMCP):
+    def __init__(self, engine: Engine, **options):
+        self.engine = engine
+        self.workspace_state = None
+        super().__init__("AgentBridge", **options)
+
+    def observe_workspaces(self, context, state: str) -> None:
+        if state != self.workspace_state:
+            try:
+                self.engine.store.observe_workspaces(context.lifespan_context, state)
+            except SQLiteError:
+                return
+            self.workspace_state = state
+
+    async def list_tools(self):
+        if self.workspace_state is None:
+            try:
+                context = self.get_context().request_context
+            except ValueError:
+                return await super().list_tools()
+            supported = context.session.check_client_capability(ROOTS_CAPABILITY) or self.engine.client == "codex"
+            self.observe_workspaces(context, "waiting" if supported else "unsupported")
+        return await super().list_tools()
+
     async def run_stdio_async(self) -> None:
+        if self.engine.client != "codex":
+            await super().run_stdio_async()
+            return
         server = self._mcp_server
         async with stdio_server() as (reader, writer):
             await server.run(reader, writer, server.create_initialization_options(
@@ -47,14 +74,13 @@ def server_for(engine: Engine) -> FastMCP:
             async with anyio.create_task_group() as group:
                 group.start_soon(heartbeat)
                 try:
-                    yield None
+                    yield session
                 finally:
                     group.cancel_scope.cancel()
         finally:
             engine.store.end_session(session)
 
-    server_class = CodexMCP if engine.client == "codex" else FastMCP
-    mcp = server_class("AgentBridge", instructions=(
+    mcp = AgentBridgeMCP(engine, instructions=(
         "Outils locaux de métadonnées en lecture seule. Commencer par allowed_roots. "
         "Lire next_cursor pour poursuivre une liste, total pour sa taille et excluded_links/excluded_names pour les exclusions. "
         "Employer task_open/task_close et le même task_id pour mesurer une tâche complète. "
@@ -86,7 +112,10 @@ def server_for(engine: Engine) -> FastMCP:
 
             async def refresh():
                 previous = workspaces.ids
-                roots = workspaces.update(await client_workspaces(ctx.session, codex_metadata))
+                paths, state = await client_workspaces(ctx.session, codex=engine.client == "codex",
+                                                       codex_metadata=codex_metadata)
+                mcp.observe_workspaces(ctx.request_context, state)
+                roots = workspaces.update(paths)
                 if previous != workspaces.ids:
                     engine.cache.entries.clear()
                 return roots

@@ -13,7 +13,7 @@ from .benchmark import demo_folder, run_benchmark
 from .connection import client_config_status, config_snippet, connect_codex, detect_clients, disconnect_codex
 from .probe import probe_local
 from .reporting import export_benchmark, export_tasks
-from .store import CLIENTS, BridgeError, Store
+from .store import CLIENTS, BridgeError, Store, auto_workspace_setting
 
 BG = "#0d131b"
 SURFACE = "#151f2b"
@@ -27,6 +27,39 @@ FONT = "Segoe UI"
 PROMPT = ("Utilise les outils MCP AgentBridge. Appelle allowed_roots, puis ouvre une tâche avec task_open. "
           "Dans le dossier de démonstration autorisé, cherche les fichiers *.csv avec search_files. "
           "Récupère leurs tailles avec batch_metadata. Clôture la tâche avec task_close et affiche les résultats.")
+
+WORKSPACE_DETAILS = {
+    "pending": "État des dossiers inconnu",
+    "waiting": "En attente d’un appel pour vérifier les dossiers",
+    "unsupported": "Le client n’annonce pas la capacité des dossiers de session",
+    "empty": "Aucun dossier transmis par le client",
+    "rejected": "Dossiers transmis non utilisables ou non approuvés",
+    "query_failed": "La demande de dossiers au client a échoué",
+    "ready": "Dossiers de session acceptés",
+}
+
+
+def workspace_detail(client: str, options: dict, observations: dict[str, int], manual: int) -> str:
+    if not options:
+        return "Vérification de l’accès aux dossiers…"
+    heading = "Accès aux dossiers"
+    if options["paused"]:
+        state = "Accès suspendu par l’arrêt d’urgence"
+    elif not options[f"enabled_{client}"]:
+        state = "Ce profil est suspendu"
+    elif not options[auto_workspace_setting(client)]:
+        state = "Accès automatique aux dossiers désactivé"
+    elif not observations:
+        state = "Aucun processus MCP actif observé"
+    else:
+        heading = "Dossiers de session, dernier état observé"
+        if sum(observations.values()) == 1:
+            state = WORKSPACE_DETAILS.get(next(iter(observations)), WORKSPACE_DETAILS["pending"])
+        else:
+            state = " · ".join(f"{count} × {WORKSPACE_DETAILS.get(code, WORKSPACE_DETAILS['pending'])}"
+                               for code, count in observations.items())
+    manual_label = "autorisation manuelle" if manual <= 1 else "autorisations manuelles"
+    return f"{heading} · {state}\n{manual} {manual_label}"
 
 
 class App:
@@ -214,10 +247,15 @@ class App:
         ttk.Button(helper, text="Copier le prompt de test", command=lambda: self.copy(PROMPT)).pack(side="left")
         self.diagnostics_label = ttk.Label(page, style="Muted.TLabel", wraplength=660)
         self.diagnostics_label.pack(anchor="w", pady=(10, 0))
+        self.workspace_label = ttk.Label(page, style="Muted.TLabel", wraplength=660)
+        self.workspace_label.pack(anchor="w", pady=(4, 0))
         self.probe_label = ttk.Label(page, style="Muted.TLabel", wraplength=660)
         self.probe_label.pack(anchor="w", pady=(4, 0))
         self.detected = {}
         self.client_diagnostics = {}
+        self.connection_options = {}
+        self.session_diagnostics = {}
+        self.connection_grants = {}
 
     def optimizer(self, page):
         for key, label in (("cache", "Cache local des listes et recherches (12 s)"),
@@ -303,11 +341,15 @@ class App:
         diagnostic = self.client_diagnostics.get(client)
         detail = diagnostic.detail if diagnostic else "Vérification de la configuration…"
         self.diagnostics_label.configure(text=f"{CLIENTS[client]} · {detail}")
+        self.workspace_label.configure(text=workspace_detail(client, self.connection_options,
+                                                              self.session_diagnostics.get(client, {}),
+                                                              self.connection_grants.get(client, 0)))
 
     def refresh(self):
         try:
             options = self.store.settings()
-            active = self.store.active_clients()
+            sessions = self.store.active_session_diagnostics()
+            active = {client: sum(states.values()) for client, states in sessions.items()}
             visible = ", ".join(f"{CLIENTS[key]} ({count})" for key, count in active.items())
             state = "MCP en pause" if options["paused"] else "MCP prêt à être lancé"
             if visible:
@@ -333,6 +375,9 @@ class App:
                         for row in self.store.recent_calls()]
                 self.replace_rows(self.activity, rows)
             elif self.selected_page == "Connexions":
+                self.connection_options = options
+                self.session_diagnostics = sessions
+                self.connection_grants = self.store.grant_counts()
                 state_labels = {"configured": "Configurée", "legacy": "À reconnecter", "not_configured": "Non détectée", "file_only": "Fichier détecté",
                                 "conflict": "Entrée différente", "other_install": "Autre installation",
                                 "disabled": "Désactivée", "error": "Lecture impossible", "unavailable": "CLI introuvable"}

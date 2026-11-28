@@ -30,6 +30,7 @@ Utiliser AgentBridge pour les vérifications de métadonnées utiles à sa propr
 | 4 · Workflows | Amélioration | Comparer automatiquement les relevés d’un dossier | Terminée en 0.1.4 | Relevés locaux repris entre sessions. Le serveur installé dans Codex a retrouvé un ajout, une modification et une suppression, puis fourni la vue complète. |
 | 2 · Distribution | Amélioration | Raccordement automatique à l’installation | Terminée en 0.1.4 | Setup standard silencieux testé sur trois profils isolés. Migration du portable dans Codex, déclaration Claude et Cursor, zéro autorisation permanente et retrait vérifié. |
 | 2 · Distribution | Validation | Paquet Windows et extension Claude 0.1.4 | Terminée | 61 tests passent. Setup standard et portable, onze outils au SDK, audit de quatre artefacts via le serveur installé dans Codex. Voir `RAPPORT.md`. |
+| 2 · Intégrations | Amélioration | Diagnostic des dossiers de session dans Connexions | Terminée en 0.1.6 | Claude Desktop réel affiche sa configuration active, un processus et l’absence de capacité d’annonce. Le compteur revient à zéro après fermeture. 66 tests passent. |
 
 ## Feuille de route — Réduire les tokens dans Codex
 
@@ -68,9 +69,9 @@ Les 55 tests source passent avec le test Codex réel isolé activé. Le profil C
 | --- | --- | --- | --- | --- |
 | 1 | Validation | Vérifier les dossiers de travail dans Claude Desktop | Terminée | Claude Desktop 6.28899.6 lance le serveur et liste ses outils. Le client n’annonce pas `roots` et répond `-32601` à `roots/list` dans le mode Chat testé. |
 | 1 | Correction | Raccorder AgentBridge au profil Claude Desktop actif | Terminée en 0.1.5 | Le Setup cible le profil `Claude-Data` lorsque celui-ci existe. L’installation et la désinstallation isolées préservent le profil historique et les entrées tierces. 63 tests passent. |
-| 2 | Amélioration | Expliquer l’accès aux dossiers dans l’écran Connexions | À faire | Afficher la cause observée quand une entrée locale existe mais que le client ne lance pas AgentBridge ou ne fournit aucun dossier de session. |
+| 2 | Amélioration | Expliquer l’accès aux dossiers dans l’écran Connexions | Terminée en 0.1.6 | L’écran distingue l’entrée, les processus, le dernier état des dossiers et le nombre d’autorisations manuelles. Le cas Claude Desktop est vérifié sur le binaire Windows. |
 | 3 | Validation | Mesurer l’intérêt des relevés différentiels dans Codex | À faire | Comparer la liste des changements et le relevé complet dans deux scénarios reproductibles. Relever appels, octets et limites dans `RAPPORT.md`. |
 | 4 | Ajout proposé | Exporter un relevé ou ses différences depuis AgentBridge | À arbitrer | Export local à la demande avec chemins relatifs et séparation des ajouts, modifications et suppressions. |
 | 5 | Amélioration proposée | Signer le Setup Windows | À arbitrer | Identifier un mode de signature et vérifier le nom de l’éditeur affiché par Windows sur le paquet signé. |
 
-Première action de la phase suivante. Ajouter dans **Connexions** un diagnostic qui distingue le raccordement local, le lancement du serveur et l’absence de dossier annoncé, en reproduisant le cas Claude Desktop. Cursor Desktop reste hors du plan actif. Windows 10 reste couvert par les retours utilisateurs.
+Première action de la phase suivante. Préparer deux scénarios Codex reproductibles sur le même dossier autorisé, avec un petit nombre de changements puis un nombre plus important, et comparer les réponses différentielles au relevé complet. Cursor Desktop reste hors du plan actif. Windows 10 reste couvert par les retours utilisateurs.

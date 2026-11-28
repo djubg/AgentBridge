@@ -2,6 +2,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -16,6 +17,30 @@ from agentbridge.store import Store
 
 
 class McpTest(unittest.TestCase):
+    def test_claude_no_roots_capability_is_observed_at_catalog_without_tool_call(self):
+        with tempfile.TemporaryDirectory(prefix="agentbridge-mcp-claude-") as temporary:
+            base = Path(temporary)
+            store = Store(base / "state.sqlite3")
+            store.set_auto_workspace_enabled("claude", True)
+            params = StdioServerParameters(command=sys.executable, cwd=base, env=os.environ.copy(),
+                                           args=["-m", "agentbridge", "--db", str(store.path), "mcp", "--client", "claude"])
+            with store.connection() as db:
+                # Older processes insert without naming the columns.
+                db.execute("INSERT INTO sessions VALUES ('legacy', 'claude', ?)", (time.time(),))
+
+            async def inspect():
+                with anyio.fail_after(20):
+                    async with stdio_client(params) as (reader, writer), ClientSession(reader, writer) as client:
+                        await client.initialize()
+                        await client.list_tools()
+                        states = store.active_session_diagnostics()["claude"]
+                        self.assertEqual(states, {"pending": 1, "unsupported": 1})
+                        self.assertEqual(store.metrics()["calls"], 0)
+                        self.assertEqual(store.grant_counts(), {})
+                    self.assertEqual(store.active_session_diagnostics(), {"claude": {"pending": 1}})
+
+            anyio.run(inspect)
+
     def test_local_diagnostic_exercises_and_removes_its_temporary_server(self):
         with patch("agentbridge.probe.launch_command", wraps=launch_command) as launch:
             self.assertEqual(probe_local("cursor"), 11)

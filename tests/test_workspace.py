@@ -8,10 +8,12 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
-from mcp.types import ListRootsResult, Root
+from mcp.shared.exceptions import McpError
+from mcp.types import ErrorData, ListRootsResult, Root
 
 from agentbridge.store import Store
 from agentbridge.connection import CODEX_HOME_MARKER
+from agentbridge.ui import workspace_detail
 from agentbridge.workspace import CODEX_SANDBOX_STATE, _file_uri, _protected, _trusted_codex_workspace, client_workspaces
 
 
@@ -19,6 +21,15 @@ PROJECT = Path(__file__).resolve().parents[1]
 
 
 class WorkspaceTests(unittest.IsolatedAsyncioTestCase):
+    def test_connection_detail_distinguishes_manual_permissions_and_process_states(self):
+        options = {"paused": 0, "enabled_claude": 1, "auto_workspace_claude": 1}
+        self.assertIn("Aucun processus MCP actif observé", workspace_detail("claude", options, {}, 0))
+        detail = workspace_detail("claude", options, {"unsupported": 1, "ready": 2}, 1)
+        self.assertIn("1 × Le client n’annonce pas", detail)
+        self.assertIn("2 × Dossiers de session acceptés", detail)
+        self.assertIn("1 autorisation manuelle", detail)
+        self.assertIn("arrêt d’urgence", workspace_detail("claude", dict(options, paused=1), {"ready": 1}, 0))
+
     async def test_sdk_clients_only_gain_current_local_roots_after_opt_in(self):
         with tempfile.TemporaryDirectory(prefix=".workspace-test-", dir=PROJECT) as folder:
             area = Path(folder)
@@ -46,6 +57,8 @@ class WorkspaceTests(unittest.IsolatedAsyncioTestCase):
             async with stdio_client(command) as (read, write):
                 async with ClientSession(read, write, list_roots_callback=list_roots) as client:
                     await client.initialize()
+                    await client.list_tools()
+                    self.assertEqual(store.active_session_diagnostics(), {"claude": {"waiting": 1}})
 
                     async def available_roots():
                         result = await client.call_tool("allowed_roots")
@@ -59,6 +72,9 @@ class WorkspaceTests(unittest.IsolatedAsyncioTestCase):
 
                     store.set_auto_workspace_enabled("claude", True)
                     available = await available_roots()
+                    self.assertEqual(store.active_session_diagnostics(), {"claude": {"ready": 1}})
+                    await client.list_tools()
+                    self.assertEqual(store.active_session_diagnostics(), {"claude": {"ready": 1}})
                     self.assertEqual(len(available), 1)
                     root_id = available[0]["id"]
                     self.assertLess(root_id, 0)
@@ -87,11 +103,20 @@ class WorkspaceTests(unittest.IsolatedAsyncioTestCase):
         metadata = {CODEX_SANDBOX_STATE: {"sandboxCwd": PROJECT.as_uri()}}
         with patch("agentbridge.workspace._trusted_codex_workspace", return_value=PROJECT) as fallback:
             session.check_client_capability.return_value = True
-            self.assertEqual(await client_workspaces(session, metadata), [])
+            self.assertEqual(await client_workspaces(session, codex=True, codex_metadata=metadata), ([], "empty"))
             fallback.assert_not_called()
             session.check_client_capability.return_value = False
-            self.assertEqual(await client_workspaces(session), [])
-            self.assertEqual(await client_workspaces(session, metadata), [PROJECT])
+            self.assertEqual(await client_workspaces(session), ([], "unsupported"))
+            self.assertEqual(await client_workspaces(session, codex=True), ([], "empty"))
+            self.assertEqual(await client_workspaces(session, codex=True, codex_metadata=metadata), ([PROJECT], "ready"))
+
+    async def test_workspace_diagnostics_distinguish_rejection_and_client_error(self):
+        session = Mock()
+        session.check_client_capability.return_value = True
+        session.list_roots = AsyncMock(return_value=ListRootsResult(roots=[Root(uri=Path.home().as_uri())]))
+        self.assertEqual(await client_workspaces(session), ([], "rejected"))
+        session.list_roots.side_effect = McpError(ErrorData(code=-32601, message="Not supported"))
+        self.assertEqual(await client_workspaces(session), ([], "query_failed"))
 
     async def test_codex_stdio_uses_call_metadata_with_a_different_launch_directory(self):
         with tempfile.TemporaryDirectory(prefix=".workspace-codex-", dir=PROJECT) as folder:
@@ -123,8 +148,11 @@ class WorkspaceTests(unittest.IsolatedAsyncioTestCase):
                     approved = {CODEX_SANDBOX_STATE: {"sandboxCwd": trusted.as_uri()}}
                     rejected = {CODEX_SANDBOX_STATE: {"sandboxCwd": untrusted.as_uri()}}
                     self.assertEqual(await roots(), [])
+                    self.assertEqual(store.active_session_diagnostics(), {"codex": {"empty": 1}})
                     self.assertEqual(await roots(rejected), [])
+                    self.assertEqual(store.active_session_diagnostics(), {"codex": {"rejected": 1}})
                     (root,) = await roots(approved)
+                    self.assertEqual(store.active_session_diagnostics(), {"codex": {"ready": 1}})
                     self.assertEqual(root["source"], "workspace")
                     query = {"root_id": root["id"], "pattern": "*.csv", "view": "paths"}
                     search = await client.call_tool("search_files", query, meta=approved)

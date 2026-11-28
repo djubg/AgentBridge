@@ -6,15 +6,15 @@ AgentBridge est une application Windows qui ajoute des outils MCP locaux à Code
 
 L’installation standard a été validée sous Windows 11 x64. Pour Windows 10 x64, la compatibilité sera documentée à partir des retours utilisateurs.
 
-1. Ouvrez `dist/0.1.5/AgentBridge-Setup-x64.exe` et laissez cochée l’option **Relier les clients IA installés et utiliser les dossiers déjà approuvés**. Le Setup installe le serveur et inscrit AgentBridge dans les profils locaux détectés. Il crée le raccourci du menu Démarrer et conserve les autres entrées MCP.
+1. Ouvrez `dist/0.1.6/AgentBridge-Setup-x64.exe` et laissez cochée l’option **Relier les clients IA installés et utiliser les dossiers déjà approuvés**. Le Setup installe le serveur et inscrit AgentBridge dans les profils locaux détectés. Il crée le raccourci du menu Démarrer et conserve les autres entrées MCP.
 2. Ouvrez un chat dans un dossier déjà approuvé par le client. Si le client était ouvert pendant l’installation, il peut relire ses réglages au prochain lancement. Codex peut sélectionner AgentBridge automatiquement pour une demande de recherche de fichiers ou de comparaison de métadonnées.
 3. L’écran **Connexions** permet de vérifier le raccordement. L’écran **Sécurité** permet de suspendre un profil, de couper l’accès automatique ou d’autoriser un dossier manuellement lorsque le client ne fournit aucune racine approuvée. Les validations imposées par le client restent applicables. [Approbations Cursor](https://cursor.com/docs/mcp#tool-approval).
 
-Le Setup détecte aussi Claude Desktop et Cursor et prépare leur configuration locale. Il utilise le profil `Claude-Data` lorsque Claude Desktop MSIX l’a déjà créé. Le parcours portable `dist/0.1.5/AgentBridge/AgentBridge.exe` laisse la configuration des clients à l’utilisateur. Une configuration personnalisée en conflit requiert un diagnostic dans **Connexions**.
+Le Setup détecte aussi Claude Desktop et Cursor et prépare leur configuration locale. Il utilise le profil `Claude-Data` lorsque Claude Desktop MSIX l’a déjà créé. Le parcours portable `dist/0.1.6/AgentBridge/AgentBridge.exe` laisse la configuration des clients à l’utilisateur. Une configuration personnalisée en conflit requiert un diagnostic dans **Connexions**.
 
 La fermeture de la fenêtre la place dans la zone de notification Windows. Le menu de l’icône permet de la rouvrir, de mettre les outils en pause ou de quitter l’interface. Le processus MCP appartient au client qui l’a lancé. L’**Arrêt d’urgence** suspend les outils même si un client conserve son processus ouvert. **Déconnecter Codex** retire l’entrée correspondante et suspend le profil. Pour Claude Desktop ou Cursor, fusionnez l’extrait affiché dans **Connexions** avec la configuration existante de l’application. L’interface peut suspendre ces profils. Le retrait de leur entrée MCP se fait dans leur configuration.
 
-Dans **Connexions**, l’installation détectée, la configuration MCP utilisateur et le nombre de processus actifs sont affichés séparément. Pour vérifier que le serveur de cette version démarre, sélectionnez un profil puis cliquez sur **Tester le MCP local**. Le test utilise une base temporaire sans dossiers autorisés. Pour Cursor, le diagnostic de configuration vérifie `%USERPROFILE%\.cursor\mcp.json`.
+Dans **Connexions**, sélectionnez un profil pour lire sa configuration MCP, le nombre de processus actifs, le dernier état des dossiers observé et le nombre d’autorisations manuelles. L’écran distingue un client qui n’annonce pas de dossiers, une réponse vide, des dossiers refusés et une demande qui échoue. **Tester le MCP local** vérifie que le serveur démarre avec une base temporaire sans dossiers autorisés. Pour Cursor, le diagnostic de configuration vérifie `%USERPROFILE%\.cursor\mcp.json`.
 
 Lors d’une mise à niveau, le Setup réutilise le raccordement standard ou migre un paquet portable AgentBridge reconnu qui utilise la même base Codex. La désinstallation retire les entrées ajoutées par le Setup et rétablit le raccordement portable qu’il a migré. Les réglages et l’historique utilisent la même base locale.
 
@@ -22,7 +22,7 @@ Dans **Sécurité**, la case **Autoriser la lecture des métadonnées des dossie
 
 ### Installer l’extension locale dans Claude Desktop
 
-Pour le parcours par extension, dans **Paramètres → Application de bureau → Extensions → Gérer → Paramètres avancés → Installer une extension**, sélectionnez `dist/0.1.5/AgentBridge-Claude.mcpb`. Après installation, l’entrée **AgentBridge** doit afficher **Running** dans **Serveurs MCP locaux**. Le paquet contient le serveur Windows x64 et son runtime. Claude affiche une confirmation pour cette extension locale non vérifiée. [Documentation Claude Desktop](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop).
+Pour le parcours par extension, dans **Paramètres → Application de bureau → Extensions → Gérer → Paramètres avancés → Installer une extension**, sélectionnez `dist/0.1.6/AgentBridge-Claude.mcpb`. Après installation, l’entrée **AgentBridge** doit afficher **Running** dans **Serveurs MCP locaux**. Le paquet contient le serveur Windows x64 et son runtime. Claude affiche une confirmation pour cette extension locale non vérifiée. [Documentation Claude Desktop](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop).
 
 Le profil **Claude Desktop** utilise la base locale d’AgentBridge. Le mode Chat testé dans Claude Desktop 6.28899.6 ne fournit pas de dossiers de session via `roots/list`. Pour lui donner accès aux métadonnées d’un dossier, autorisez ce dossier pour Claude Desktop depuis **Sécurité**. Pour régénérer l’extension depuis le paquet Windows compilé, exécutez `py -3.12 packaging\build_claude.py`.
 
@@ -88,11 +88,11 @@ py -3.12 packaging\smoke_test.py
 Pour construire dans un dossier versionné pendant qu’un autre paquet est ouvert, donnez la même destination à PyInstaller et à Inno Setup.
 
 ```powershell
-$releasePath = Join-Path $PWD.ProviderPath 'dist\0.1.5'
-uv run --locked --group build python -m PyInstaller --noconfirm --workpath build\0.1.5 --distpath $releasePath packaging\AgentBridge.spec
+$releasePath = Join-Path $PWD.ProviderPath 'dist\0.1.6'
+uv run --locked --group build python -m PyInstaller --noconfirm --workpath build\0.1.6 --distpath $releasePath packaging\AgentBridge.spec
 $innoCompiler = 'C:\chemin\vers\ISCC.exe'
 & $innoCompiler '-q' "-dBuildOutput=$releasePath" 'packaging\AgentBridge.iss'
-py -3.12 packaging\smoke_test.py --setup dist\0.1.5\AgentBridge-Setup-x64.exe
+py -3.12 packaging\smoke_test.py --setup dist\0.1.6\AgentBridge-Setup-x64.exe
 ```
 
 | Fichier | Responsabilité |
