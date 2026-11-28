@@ -1,0 +1,643 @@
+"""Interface Windows et icône de notification."""
+
+import sqlite3
+import tkinter as tk
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from pathlib import Path
+from queue import Empty, SimpleQueue
+from tkinter import filedialog, messagebox, ttk
+
+from . import __version__
+from .benchmark import demo_folder, run_benchmark
+from .connection import client_config_status, config_snippet, connect_codex, detect_clients, disconnect_codex
+from .probe import probe_local
+from .reporting import export_benchmark, export_tasks
+from .store import CLIENTS, BridgeError, Store
+
+BG = "#0d131b"
+SURFACE = "#151f2b"
+LINE = "#243444"
+FG = "#eef4f7"
+MUTED = "#b2c1cf"
+ACCENT = "#5fdec4"
+WARN = "#f8aaab"
+FONT = "Segoe UI"
+
+PROMPT = ("Utilise les outils MCP AgentBridge. Appelle allowed_roots, puis ouvre une tâche avec task_open. "
+          "Dans le dossier de démonstration autorisé, cherche les fichiers *.csv avec search_files. "
+          "Récupère leurs tailles avec batch_metadata. Clôture la tâche avec task_close et affiche les résultats.")
+
+
+class App:
+    def __init__(self, root: tk.Tk, store: Store):
+        self.root = root
+        self.store = store
+        self.executor = ThreadPoolExecutor(max_workers=1)
+        self.pending = None
+        self.probe_job = None
+        self.benchmark_job = None
+        self.benchmark_report = None
+        self.export_job = None
+        self.workflow_job = None
+        self.tray = None
+        self.tray_ready = False
+        self.events = SimpleQueue()
+        self.pages = {}
+        self.nav = {}
+        self.profile = tk.StringVar(value=CLIENTS["codex"])
+        self.status = tk.StringVar()
+        self.banner = tk.StringVar(value="")
+        self.options = {}
+        self.selected_page = "Tableau de bord"
+        self.root.title("AgentBridge")
+        self.root.geometry("1060x730")
+        self.root.minsize(910, 650)
+        self.root.configure(bg=BG)
+        self.root.protocol("WM_DELETE_WINDOW", self.hide)
+        self.root.columnconfigure(1, weight=1)
+        self.root.rowconfigure(0, weight=1)
+        self.style()
+
+        rail = tk.Frame(root, bg=SURFACE, width=190)
+        rail.grid(row=0, column=0, sticky="ns")
+        rail.grid_propagate(False)
+        tk.Label(rail, text="AgentBridge", bg=SURFACE, fg=FG, font=(FONT, 19, "bold"), anchor="w").pack(
+            fill="x", padx=19, pady=(26, 4))
+        tk.Label(rail, text="Pont MCP local", bg=SURFACE, fg=ACCENT, font=(FONT, 10), anchor="w").pack(
+            fill="x", padx=20, pady=(0, 30))
+        content = ttk.Frame(root, padding=(24, 18))
+        content.grid(row=0, column=1, sticky="nsew")
+        content.columnconfigure(0, weight=1)
+        content.rowconfigure(1, weight=1)
+        self.heading = ttk.Label(content, style="Title.TLabel")
+        self.heading.grid(row=0, column=0, sticky="w", pady=(0, 11))
+        ttk.Label(content, textvariable=self.banner, style="Muted.TLabel", wraplength=650).grid(
+            row=2, column=0, sticky="ew", pady=(8, 0))
+
+        for name, build in (("Tableau de bord", self.dashboard), ("Connexions", self.connections),
+                            ("Optimisation", self.optimizer), ("Sécurité", self.security)):
+            button = tk.Button(rail, text=name, command=lambda page=name: self.show(page), bg=SURFACE, fg=FG,
+                               activebackground=LINE, activeforeground=FG, relief="flat", bd=0, anchor="w",
+                               highlightthickness=1, highlightbackground=SURFACE, highlightcolor=ACCENT,
+                               padx=10, pady=10, font=(FONT, 11))
+            button.pack(fill="x", padx=12, pady=2)
+            self.nav[name] = button
+            frame = ttk.Frame(content)
+            frame.grid(row=1, column=0, sticky="nsew")
+            self.pages[name] = frame
+            build(frame)
+
+        ttk.Label(rail, text=f"Version {__version__}", style="Rail.TLabel").pack(side="bottom", pady=(0, 18))
+        self.show("Tableau de bord")
+        self.setup_tray()
+        self.poll()
+
+    def style(self):
+        style = ttk.Style(self.root)
+        style.theme_use("clam")
+        style.configure(".", background=BG, foreground=FG, font=(FONT, 10), bordercolor=LINE,
+                        lightcolor=LINE, darkcolor=LINE, troughcolor=SURFACE, focuscolor=ACCENT)
+        style.configure("Title.TLabel", font=(FONT, 24, "bold"))
+        style.configure("Heading.TLabel", font=(FONT, 13, "bold"))
+        style.configure("Muted.TLabel", foreground=MUTED)
+        style.configure("Rail.TLabel", foreground=MUTED, background=SURFACE)
+        style.configure("TButton", padding=(10, 7), background=LINE)
+        style.map("TButton", background=[("active", "#345063"), ("disabled", SURFACE)],
+                  foreground=[("disabled", MUTED)])
+        style.configure("Accent.TButton", background=ACCENT, foreground=BG)
+        style.map("Accent.TButton", background=[("active", "#96efd9"), ("disabled", SURFACE)])
+        style.configure("Danger.TButton", background="#532831", foreground=WARN)
+        style.map("Danger.TButton", background=[("active", "#793743")])
+        style.configure("TCombobox", fieldbackground=SURFACE, selectbackground=SURFACE, selectforeground=FG)
+        style.map("TCombobox", fieldbackground=[("readonly", SURFACE)], foreground=[("readonly", FG)])
+        style.configure("Treeview", background=SURFACE, fieldbackground=SURFACE, foreground=FG, rowheight=27)
+        style.configure("Treeview.Heading", background=LINE, foreground=FG, padding=(5, 6))
+        style.map("Treeview", background=[("selected", "#285364")], foreground=[("selected", FG)])
+
+    def show(self, page):
+        self.selected_page = page
+        self.heading.configure(text=page)
+        self.pages[page].tkraise()
+        for name, button in self.nav.items():
+            button.configure(bg=LINE if name == page else SURFACE, fg=ACCENT if name == page else FG)
+        self.banner.set("")
+        self.refresh()
+        if page == "Connexions":
+            self.diagnose()
+        if page == "Sécurité":
+            self.refresh_grants()
+
+    def table(self, parent, columns, height=7, row=None):
+        frame = ttk.Frame(parent)
+        if row is None:
+            frame.pack(fill="both", expand=True, pady=(7, 4))
+        else:
+            frame.grid(row=row, column=0, columnspan=4, sticky="nsew", pady=(7, 4))
+        tree = ttk.Treeview(frame, columns=[key for key, _, _ in columns], show="headings", height=height,
+                            selectmode="browse")
+        for key, caption, width in columns:
+            tree.heading(key, text=caption, anchor="w")
+            tree.column(key, width=width, minwidth=min(width, 60), stretch=(key == columns[-1][0]))
+        scroll = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
+        tree.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        tree.pack(side="left", fill="both", expand=True)
+        return tree
+
+    @staticmethod
+    def replace_rows(tree, rows):
+        old = [(item, tuple(str(value) for value in tree.item(item, "values"))) for item in tree.get_children()]
+        new = [(str(item), tuple(str(value) for value in values)) for item, values in rows]
+        if old == new:
+            return
+        chosen = tree.selection()
+        top = tree.yview()[0]
+        tree.delete(*tree.get_children())
+        for item, values in new:
+            tree.insert("", "end", iid=item, values=values)
+        tree.selection_set([item for item in chosen if tree.exists(item)])
+        tree.yview_moveto(top)
+
+    def dashboard(self, page):
+        ttk.Label(page, textvariable=self.status, style="Heading.TLabel", wraplength=660).pack(anchor="w", pady=(3, 14))
+        cards = ttk.Frame(page)
+        cards.pack(fill="x", pady=(0, 14))
+        self.metrics_text = {}
+        for index, (key, label) in enumerate((("tasks", "Tâches observées"), ("success", "Réussite déclarée"),
+                                              ("calls", "Appels · erreurs"), ("saved", "Octets de mise en forme évités"))):
+            card = tk.Frame(cards, bg=SURFACE, highlightbackground=LINE, highlightthickness=1)
+            card.grid(row=index // 2, column=index % 2, sticky="nsew", padx=(0, 9), pady=(0, 8))
+            cards.columnconfigure(index % 2, weight=1, uniform="card")
+            value = tk.StringVar(value="—")
+            self.metrics_text[key] = value
+            tk.Label(card, text=label, bg=SURFACE, fg=MUTED, font=(FONT, 10)).pack(anchor="w", padx=13, pady=(9, 1))
+            tk.Label(card, textvariable=value, bg=SURFACE, fg=ACCENT, font=(FONT, 17, "bold")).pack(
+                anchor="w", padx=13, pady=(0, 8))
+        self.detail = ttk.Label(page, style="Muted.TLabel", wraplength=660)
+        self.detail.pack(anchor="w", pady=(0, 5))
+        ttk.Label(page, text="Tokens, coût API, abonnement, quota et temps économisé en session : indisponibles via MCP.",
+                  style="Muted.TLabel", wraplength=660).pack(anchor="w", pady=(0, 13))
+        ttk.Button(page, text="Exporter les tâches (CSV)…",
+                   command=lambda: self.save_csv("agentbridge-taches.csv", export_tasks, self.store)).pack(
+            anchor="w", pady=(0, 11))
+        ttk.Label(page, text="Appels récents", style="Heading.TLabel").pack(anchor="w")
+        self.activity = self.table(page, (("at", "Heure", 75), ("client", "Application", 110), ("tool", "Outil", 147),
+                                          ("ok", "Résultat", 70), ("ms", "Durée", 65), ("bytes", "Octets", 70)))
+
+    def connections(self, page):
+        ttk.Label(page, text="Chaque client lance ses processus MCP. Le test local vérifie cette version d’AgentBridge.",
+                  style="Muted.TLabel", wraplength=650).pack(anchor="w", pady=(3, 7))
+        self.client_table = self.table(page, (("name", "Application", 130), ("detected", "Installation", 113),
+                                             ("config", "Configuration MCP", 179), ("active", "Processus actifs", 119),
+                                             ("profile", "Profil", 94)), height=4)
+        self.client_table.bind("<<TreeviewSelect>>", self.select_connection)
+        config = ttk.Frame(page)
+        config.pack(fill="x", pady=(8, 8))
+        ttk.Button(config, text="Connecter Codex…", style="Accent.TButton",
+                   command=lambda: self.change_codex(True)).pack(side="left", padx=(0, 6))
+        ttk.Button(config, text="Déconnecter Codex…", command=lambda: self.change_codex(False)).pack(side="left", padx=(0, 6))
+        ttk.Button(config, text="Actualiser", command=self.diagnose).pack(side="left")
+        row = ttk.Frame(page)
+        row.pack(fill="x", pady=(6, 6))
+        profile = self.profile_choice(row)
+        profile.pack(side="left", padx=(0, 6))
+        profile.bind("<<ComboboxSelected>>", self.select_profile)
+        ttk.Button(row, text="Afficher la configuration", command=self.show_config).pack(side="left", padx=(0, 6))
+        ttk.Button(row, text="Activer / suspendre", command=self.toggle_profile).pack(side="left", padx=(0, 6))
+        self.probe_button = ttk.Button(row, text="Tester le MCP local", command=self.start_probe)
+        self.probe_button.pack(side="left")
+        helper = ttk.Frame(page)
+        helper.pack(fill="x", pady=(8, 0))
+        ttk.Button(helper, text="Autoriser un dossier…", command=lambda: self.show("Sécurité")).pack(side="left", padx=(0, 6))
+        ttk.Button(helper, text="Créer un dossier de démonstration…", command=self.demo).pack(side="left", padx=(0, 6))
+        ttk.Button(helper, text="Copier le prompt de test", command=lambda: self.copy(PROMPT)).pack(side="left")
+        self.diagnostics_label = ttk.Label(page, style="Muted.TLabel", wraplength=660)
+        self.diagnostics_label.pack(anchor="w", pady=(10, 0))
+        self.probe_label = ttk.Label(page, style="Muted.TLabel", wraplength=660)
+        self.probe_label.pack(anchor="w", pady=(4, 0))
+        self.detected = {}
+        self.client_diagnostics = {}
+
+    def optimizer(self, page):
+        for key, label in (("cache", "Cache local des listes et recherches (12 s)"),
+                           ("compact", "JSON compact dans les réponses MCP"),
+                           ("learning", "Apprendre les séquences d’outils observées")):
+            value = tk.BooleanVar()
+            self.options[key] = value
+            ttk.Checkbutton(page, text=label, variable=value, command=lambda name=key: self.save_option(name)).pack(
+                anchor="w", pady=5)
+        toolbar = ttk.Frame(page)
+        toolbar.pack(fill="x", pady=(7, 5))
+        ttk.Button(toolbar, text="Invalider le cache", command=lambda: self.action(self.store.clear_cache, "Cache invalidé.")).pack(
+            side="left", padx=(0, 6))
+        self.benchmark_button = ttk.Button(toolbar, text="Lancer le banc local", command=self.run_benchmark)
+        self.benchmark_button.pack(side="left", padx=(0, 6))
+        self.benchmark_export = ttk.Button(toolbar, text="Exporter le banc (CSV)…", state="disabled",
+                                            command=self.save_benchmark)
+        self.benchmark_export.pack(side="left")
+        self.benchmark_result = ttk.Label(page, style="Muted.TLabel", wraplength=645)
+        self.benchmark_result.pack(anchor="w", pady=(3, 11))
+        ttk.Label(page, text="Workflow · Métadonnées par lot v1", style="Heading.TLabel").pack(anchor="w")
+        workflow_row = ttk.Frame(page)
+        workflow_row.pack(fill="x", pady=(5, 2))
+        workflow_profile = self.profile_choice(workflow_row)
+        workflow_profile.pack(side="left", padx=(0, 6))
+        workflow_profile.bind("<<ComboboxSelected>>", lambda _event: self.refresh_workflow())
+        self.workflow_button = ttk.Button(workflow_row, command=self.change_workflow)
+        self.workflow_button.pack(side="left")
+        self.workflow_status = ttk.Label(page, style="Muted.TLabel", wraplength=645)
+        self.workflow_status.pack(anchor="w", pady=(2, 12))
+        ttk.Label(page, text="Séquences répétées", style="Heading.TLabel").pack(anchor="w")
+        ttk.Label(page, text="Deux tâches déclarées réussies au minimum. Les séquences sont des suggestions.",
+                  style="Muted.TLabel", wraplength=645).pack(anchor="w", pady=(4, 0))
+        self.workflows = self.table(page, (("client", "Application", 125), ("count", "Tâches", 65), ("pair", "Enchaînement", 315)))
+        ttk.Label(page, text="Pour plusieurs lectures de métadonnées, utilisez batch_metadata. Les erreurs du lot sont indiquées par chemin.",
+                  style="Muted.TLabel", wraplength=645).pack(anchor="w", pady=(6, 0))
+
+    def security(self, page):
+        ttk.Label(page, text="Permissions de lecture des métadonnées, par application. Choisissez un dossier dédié.",
+                  style="Muted.TLabel", wraplength=645).pack(anchor="w", pady=(3, 8))
+        row = ttk.Frame(page)
+        row.pack(fill="x")
+        profile = self.profile_choice(row)
+        profile.pack(side="left", padx=(0, 6))
+        profile.bind("<<ComboboxSelected>>", lambda _event: self.refresh())
+        ttk.Button(row, text="Autoriser un dossier…", command=self.grant).pack(side="left", padx=(0, 6))
+        ttk.Button(row, text="Révoquer la sélection", command=self.revoke).pack(side="left")
+        self.auto_workspace = tk.BooleanVar(value=False)
+        ttk.Checkbutton(page, text="Autoriser la lecture des métadonnées des dossiers de travail approuvés pour ce profil",
+                        variable=self.auto_workspace, command=self.save_auto_workspace).pack(anchor="w", pady=(8, 0))
+        ttk.Label(page, text="Les dossiers reconnus pour la session sont visibles par l’outil allowed_roots.",
+                  style="Muted.TLabel", wraplength=645).pack(anchor="w", pady=(2, 3))
+        self.grant_table = self.table(page, (("id", "ID", 55), ("client", "Application", 130), ("path", "Dossier autorisé", 350)))
+        controls = ttk.Frame(page)
+        controls.pack(fill="x", pady=(10, 3))
+        self.pause_button = ttk.Button(controls, style="Danger.TButton")
+        self.pause_button.pack(side="left", padx=(0, 7))
+        ttk.Button(controls, text="Effacer l’historique…", command=self.erase).pack(side="left")
+        ttk.Label(page, text="Le journal conserve les mesures et les noms des outils. Les arguments et les réponses ne sont pas stockés.",
+                  style="Muted.TLabel", wraplength=645).pack(anchor="w", pady=(7, 0))
+
+    def profile_choice(self, parent):
+        return ttk.Combobox(parent, state="readonly", values=list(CLIENTS.values()), textvariable=self.profile, width=16)
+
+    def client(self):
+        return next(key for key, name in CLIENTS.items() if name == self.profile.get())
+
+    def select_connection(self, _event):
+        selection = self.client_table.selection()
+        if selection:
+            self.profile.set(CLIENTS[selection[0]])
+            self.connection_detail()
+
+    def select_profile(self, _event):
+        client = self.client()
+        if self.client_table.exists(client):
+            self.client_table.selection_set(client)
+            self.client_table.focus(client)
+        self.connection_detail()
+
+    def connection_detail(self):
+        client = self.client()
+        diagnostic = self.client_diagnostics.get(client)
+        detail = diagnostic.detail if diagnostic else "Vérification de la configuration…"
+        self.diagnostics_label.configure(text=f"{CLIENTS[client]} · {detail}")
+
+    def refresh(self):
+        try:
+            options = self.store.settings()
+            active = self.store.active_clients()
+            visible = ", ".join(f"{CLIENTS[key]} ({count})" for key, count in active.items())
+            state = "MCP en pause" if options["paused"] else "MCP prêt à être lancé"
+            if visible:
+                state = f"{'MCP en pause' if options['paused'] else 'MCP actif'} · {visible}"
+            self.status.set(state)
+            for name, value in self.options.items():
+                value.set(bool(options[name]))
+            self.pause_button.configure(text="Reprendre les opérations" if options["paused"] else "Arrêt d’urgence",
+                                        command=lambda pause=not options["paused"]: self.set_paused(pause))
+            if self.selected_page == "Tableau de bord":
+                metrics = self.store.metrics()
+                rate = f"{metrics['successes'] / metrics['closed']:.0%}" if metrics["closed"] else "—"
+                self.metrics_text["tasks"].set(f"{metrics['tasks']} · {metrics['closed']} clôturée(s)")
+                self.metrics_text["success"].set(rate)
+                self.metrics_text["calls"].set(f"{metrics['calls']} · {metrics['errors']}")
+                self.metrics_text["saved"].set(str(metrics["saved"]))
+                duration = metrics["average_task_seconds"]
+                average = f"{duration:.2f} s" if duration is not None else "—"
+                retries = metrics["retries"] if metrics["retries"] is not None else "—"
+                self.detail.configure(text=f"Réponses servies par le cache : {metrics['hits']} · Durée moyenne : {average} · Reprises déclarées : {retries}")
+                rows = [(row["id"], (datetime.fromtimestamp(row["at"]).strftime("%H:%M:%S"), CLIENTS[row["client"]],
+                                    row["tool"], "OK" if row["ok"] else "Erreur", f"{row['ms']:.1f} ms", row["bytes"]))
+                        for row in self.store.recent_calls()]
+                self.replace_rows(self.activity, rows)
+            elif self.selected_page == "Connexions":
+                state_labels = {"configured": "Configurée", "legacy": "À reconnecter", "not_configured": "Non détectée", "file_only": "Fichier détecté",
+                                "conflict": "Entrée différente", "other_install": "Autre installation",
+                                "disabled": "Désactivée", "error": "Lecture impossible", "unavailable": "CLI introuvable"}
+                rows = []
+                for name, label in CLIENTS.items():
+                    diagnostic = self.client_diagnostics.get(name)
+                    state = state_labels[diagnostic.state] if diagnostic else "Vérification…"
+                    installation = "—" if name not in self.detected else "Détectée" if self.detected[name] else "Non détectée"
+                    profile = "Activé" if options[f"enabled_{name}"] else "Suspendu"
+                    rows.append((name, (label, installation, state, active.get(name, 0), profile)))
+                self.replace_rows(self.client_table, rows)
+                self.connection_detail()
+            elif self.selected_page == "Optimisation":
+                rows = [(index, (CLIENTS[row["client"]], row["occurrences"], f"{row['tool']} → {row['next_tool']}"))
+                        for index, row in enumerate(self.store.suggestions())]
+                self.replace_rows(self.workflows, rows)
+                self.refresh_workflow()
+            elif self.selected_page == "Sécurité":
+                self.auto_workspace.set(self.store.auto_workspace_enabled(self.client()))
+        except sqlite3.Error as exc:
+            self.banner.set(f"Base temporairement indisponible : {exc}")
+
+    def refresh_grants(self):
+        try:
+            self.replace_rows(self.grant_table, [(row["id"], (row["id"], CLIENTS[row["client"]], row["path"]))
+                                                 for row in self.store.grants()])
+        except sqlite3.Error as exc:
+            self.banner.set(f"Lecture des permissions impossible : {exc}")
+
+    def action(self, callback, text):
+        try:
+            callback()
+            self.banner.set(text)
+        except (BridgeError, OSError, RuntimeError, sqlite3.Error) as exc:
+            messagebox.showerror("AgentBridge", str(exc), parent=self.root)
+        self.refresh()
+
+    def save_option(self, name):
+        self.action(lambda: self.store.set_option(name, self.options[name].get()), "Réglages enregistrés.")
+
+    def save_auto_workspace(self):
+        client, enabled = self.client(), self.auto_workspace.get()
+        self.action(lambda: self.store.set_auto_workspace_enabled(client, enabled),
+                    "Suivi des dossiers de travail activé pour ce profil." if enabled
+                    else "Suivi des dossiers de travail désactivé pour ce profil.")
+
+    def grant(self):
+        path = filedialog.askdirectory(title="Dossier local à autoriser", parent=self.root, mustexist=True)
+        if path and messagebox.askyesno("Autoriser les métadonnées", f"Autoriser {self.profile.get()} à lister ce dossier et ses sous-dossiers ?\n\n{path}",
+                                       parent=self.root):
+            self.action(lambda: self.store.grant(self.client(), Path(path)), "Dossier autorisé.")
+            self.refresh_grants()
+
+    def revoke(self):
+        selected = self.grant_table.selection()
+        if selected:
+            self.action(lambda: self.store.revoke(int(selected[0])), "Autorisation révoquée.")
+            self.refresh_grants()
+
+    def demo(self):
+        if messagebox.askyesno("Démonstration", f"Créer cinq fichiers fictifs et autoriser {self.profile.get()} à en lire les métadonnées ?",
+                               parent=self.root):
+            self.action(lambda: self.store.grant(self.client(), demo_folder(self.store.path.parent / "demos")),
+                        "Dossier de démonstration créé. Le prompt de test est disponible dans cet écran.")
+
+    def set_paused(self, paused):
+        self.action(lambda: self.store.set_option("paused", paused), "MCP en pause." if paused else "Opérations reprises.")
+
+    def toggle_profile(self):
+        key = f"enabled_{self.client()}"
+        self.action(lambda: self.store.set_option(key, not self.store.settings()[key]), "Profil mis à jour.")
+
+    def erase(self):
+        if messagebox.askyesno("Effacer l’historique", "Supprimer les appels, les tâches, les séquences apprises et les relevés de métadonnées ?",
+                               icon="warning", parent=self.root):
+            self.action(self.store.erase_history, "Historique effacé.")
+
+    def change_codex(self, connect):
+        if self.pending:
+            self.banner.set("Une opération Codex est en cours.")
+            return
+        operation = "Ajouter" if connect else "Retirer"
+        if not messagebox.askyesno("Configuration Codex", f"{operation} l’entrée MCP agentbridge dans la configuration utilisateur de Codex ?",
+                                  parent=self.root):
+            return
+
+        def change():
+            (connect_codex if connect else disconnect_codex)(self.store.path)
+            self.store.set_option("enabled_codex", connect)
+            return self.inspect_clients()
+
+        self.banner.set("Mise à jour de la configuration Codex…")
+        self.pending = (self.executor.submit(change), "Configuration mise à jour. Ouvrez un nouveau chat Codex.")
+
+    def diagnose(self):
+        if not self.pending:
+            self.pending = (self.executor.submit(self.inspect_clients), "")
+
+    def inspect_clients(self):
+        return detect_clients(), {name: client_config_status(name, self.store.path) for name in CLIENTS}
+
+    def start_probe(self):
+        if self.probe_job is None:
+            client = self.client()
+            self.probe_button.configure(state="disabled")
+            self.probe_label.configure(text=f"{CLIENTS[client]} · Test du serveur local en cours…")
+            self.probe_job = (self.executor.submit(probe_local, client), CLIENTS[client])
+
+    def show_probe_result(self):
+        future, name = self.probe_job
+        self.probe_job = None
+        self.probe_button.configure(state="normal")
+        try:
+            tools = future.result()
+            message = f"MCP local opérationnel · {tools} outils découverts."
+        except (RuntimeError, OSError) as exc:
+            message = str(exc)
+        self.probe_label.configure(text=f"{name} · {message}")
+
+    def run_benchmark(self):
+        if self.benchmark_job is None:
+            self.benchmark_button.configure(state="disabled")
+            self.benchmark_export.configure(state="disabled")
+            self.benchmark_report = None
+            self.benchmark_result.configure(text="Comparaison en cours sur des fichiers fictifs…")
+            self.benchmark_job = self.executor.submit(run_benchmark)
+
+    def show_benchmark(self):
+        future, self.benchmark_job = self.benchmark_job, None
+        self.benchmark_button.configure(state="normal")
+        try:
+            report = future.result()
+            baseline, optimized = report["baseline"], report["optimized"]
+            validity = "Résultats identiques" if report["same_results"] else "Résultats divergents"
+            self.benchmark_report = report
+            self.benchmark_export.configure(state="normal")
+            self.benchmark_result.configure(text=(f"{validity} · {baseline['tool_calls']} → {optimized['tool_calls']} appels · "
+                                                   f"{baseline['tool_text_bytes']} → {optimized['tool_text_bytes']} octets · "
+                                                   f"{baseline['local_median_ms']:.1f} → {optimized['local_median_ms']:.1f} ms par tâche (médiane locale)."))
+        except (BridgeError, OSError, KeyError, sqlite3.Error) as exc:
+            self.benchmark_result.configure(text=f"Banc local interrompu : {exc}")
+
+    def save_benchmark(self):
+        if self.benchmark_report is not None:
+            self.save_csv("agentbridge-banc.csv", export_benchmark, self.benchmark_report)
+
+    def save_csv(self, filename, exporter, data):
+        if self.export_job is not None:
+            self.banner.set("Un export est en cours.")
+            return
+        path = filedialog.asksaveasfilename(parent=self.root, title="Enregistrer le rapport CSV",
+                                            defaultextension=".csv", initialfile=filename,
+                                            filetypes=[("CSV", "*.csv")])
+        if path:
+            self.banner.set("Export CSV en cours…")
+            self.export_job = self.executor.submit(exporter, data, Path(path))
+
+    def show_export_result(self):
+        future, self.export_job = self.export_job, None
+        try:
+            count = future.result()
+            self.banner.set(f"Export CSV terminé · {count} ligne(s) de données.")
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            self.banner.set(f"Export CSV impossible · {exc}")
+
+    def refresh_workflow(self):
+        client = self.client()
+        validated = self.store.workflow_validated(client)
+        self.workflow_button.configure(text="Désactiver ce workflow" if validated else "Tester et valider",
+                                       state="disabled" if self.workflow_job else "normal")
+        message = ("Validé pour ce profil. L’outil run_workflow peut être appelé par le client."
+                   if validated else "Validation sur deux dossiers fictifs. Les mêmes permissions régissent son exécution.")
+        if self.workflow_job:
+            message = f"Validation en cours pour {CLIENTS[self.workflow_job[1]]}…"
+        self.workflow_status.configure(text=message)
+
+    def change_workflow(self):
+        if self.workflow_job is not None:
+            return
+        client = self.client()
+        if self.store.workflow_validated(client):
+            self.action(lambda: self.store.set_workflow_validated(client, False), "Workflow désactivé pour ce profil.")
+            return
+
+        self.workflow_job = (self.executor.submit(self.store.set_workflow_validated, client, True), client)
+        self.refresh_workflow()
+
+    def show_workflow_result(self):
+        (future, client), self.workflow_job = self.workflow_job, None
+        try:
+            future.result()
+            self.banner.set(f"Workflow v1 validé sur deux jeux de fichiers pour {CLIENTS[client]}.")
+        except (BridgeError, OSError, RuntimeError, sqlite3.Error) as exc:
+            self.banner.set(f"Validation du workflow échouée · {exc}")
+        self.refresh()
+
+    def copy(self, value):
+        self.root.clipboard_clear()
+        self.root.clipboard_append(value)
+        self.banner.set("Copié dans le presse-papiers.")
+
+    def show_config(self):
+        client = self.client()
+        paths = {"codex": "%USERPROFILE%\\.codex\\config.toml (ou le dossier CODEX_HOME configuré)",
+                 "claude": "Configuration utilisateur de Claude Desktop · claude_desktop_config.json",
+                 "cursor": "%USERPROFILE%\\.cursor\\mcp.json · Le diagnostic vérifie cette configuration utilisateur."}
+        dialog = tk.Toplevel(self.root)
+        dialog.title(f"Configuration {self.profile.get()}")
+        dialog.configure(bg=BG)
+        dialog.transient(self.root)
+        dialog.geometry("720x350")
+        ttk.Label(dialog, text=paths[client], padding=12, wraplength=680).pack(anchor="w")
+        snippet = config_snippet(client, self.store.path)
+        box = tk.Text(dialog, height=9, bg=SURFACE, fg=FG, insertbackground=FG, font=("Consolas", 10), wrap="word")
+        box.pack(fill="both", expand=True, padx=12)
+        box.insert("1.0", snippet)
+        box.configure(state="disabled")
+        ttk.Label(dialog, text="Fusionnez cette entrée avec la configuration existante puis relancez le client.",
+                  style="Muted.TLabel", padding=(12, 7)).pack(anchor="w")
+        ttk.Button(dialog, text="Copier la configuration", command=lambda: self.copy(snippet)).pack(anchor="e", padx=12, pady=(0, 12))
+
+    def setup_tray(self):
+        try:
+            import pystray
+            from PIL import Image, ImageDraw
+
+            package = Path(__file__).parent
+            icon = package / "AgentBridge.ico"
+            if not icon.is_file():
+                icon = package.parent / "packaging" / "AgentBridge.ico"
+            if icon.is_file():
+                self.root.iconbitmap(str(icon))
+                with Image.open(icon) as opened:
+                    image = opened.convert("RGBA")
+            else:
+                image = Image.new("RGBA", (64, 64), SURFACE)
+                draw = ImageDraw.Draw(image)
+                draw.rounded_rectangle((10, 10, 54, 54), radius=11, outline=ACCENT, width=5)
+                draw.line((19, 42, 32, 21, 45, 42), fill=ACCENT, width=5)
+            self.tray = pystray.Icon("AgentBridge", image, "AgentBridge", pystray.Menu(
+                pystray.MenuItem("Ouvrir AgentBridge", lambda: self.events.put("show"), default=True),
+                pystray.MenuItem("Arrêt d’urgence", lambda: self.events.put("pause")),
+                pystray.MenuItem("Quitter l’interface", lambda: self.events.put("quit")),
+            ))
+
+            def ready(icon):
+                icon.visible = True
+                self.events.put("ready")
+
+            self.tray.run_detached(setup=ready)
+        except (ImportError, OSError, RuntimeError, tk.TclError) as exc:
+            self.banner.set(f"Zone de notification indisponible : {exc}")
+
+    def hide(self):
+        if self.tray_ready:
+            self.root.withdraw()
+        else:
+            self.quit()
+
+    def quit(self):
+        if self.tray is not None:
+            self.tray.stop()
+        self.executor.shutdown(wait=False, cancel_futures=True)
+        self.root.destroy()
+
+    def poll(self, ticks=0):
+        if self.benchmark_job and self.benchmark_job.done():
+            self.show_benchmark()
+        if self.export_job and self.export_job.done():
+            self.show_export_result()
+        if self.workflow_job and self.workflow_job[0].done():
+            self.show_workflow_result()
+        if self.probe_job and self.probe_job[0].done():
+            self.show_probe_result()
+        if self.pending and self.pending[0].done():
+            future, message = self.pending
+            self.pending = None
+            try:
+                self.detected, self.client_diagnostics = future.result()
+                if message:
+                    self.banner.set(message)
+            except (RuntimeError, OSError, sqlite3.Error) as exc:
+                self.banner.set(str(exc))
+            self.refresh()
+        while True:
+            try:
+                event = self.events.get_nowait()
+            except Empty:
+                break
+            if event == "ready":
+                self.tray_ready = True
+            elif event == "show":
+                self.root.deiconify()
+                self.root.lift()
+            elif event == "pause":
+                self.set_paused(True)
+            elif event == "quit":
+                self.quit()
+                return
+        if ticks % 8 == 0:
+            self.refresh()
+        self.root.after(250, self.poll, ticks + 1)
+
+
+def run(store: Store) -> None:
+    root = tk.Tk()
+    App(root, store)
+    root.mainloop()

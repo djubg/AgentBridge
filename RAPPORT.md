@@ -1,0 +1,170 @@
+# Validation d’AgentBridge
+
+## Version 0.1.5 — Profil Claude Desktop et dossiers de session
+
+| Vérification sous Windows 11 x64 | Résultat du 28 novembre 2026 |
+| --- | --- |
+| Profil Claude Desktop 6.28899.6 | Le bouton **Edit config** ouvre `%LOCALAPPDATA%\Claude-Data\claude_pzs8sxrjxfjjc\claude_desktop_config.json`. Une sonde dans l’ancien profil `Claude-3p` n’a reçu aucune requête. |
+| Initialisation native en mode Chat | Une sonde locale temporaire sur le profil actif a reçu `initialize` avec le protocole `2025-11-25`, puis `tools/list`. Le client a omis la capacité `roots`. L’unique appel d’observation à `roots/list` a reçu `-32601`, méthode inconnue. Le test a restauré le fichier d’origine octet pour octet. |
+| Correctif de configuration | L’installateur et le diagnostic utilisent le profil `Claude-Data` sur un MSIX déjà initialisé. Le retrait traite aussi les entrées exactes ajoutées par AgentBridge dans les profils historiques. Le repli historique reste disponible. |
+| Installation et distribution | 63 tests passent. Un essai standard silencieux du Setup a écrit dans `Claude-Data`, conservé octet pour octet une configuration historique distincte et retiré son entrée à la désinstallation. Le Setup portable expose onze outils. Un appel `batch_metadata` dans Codex a confirmé les tailles de l’interface, du serveur, du Setup et du MCPB, respectivement 8 089 482, 8 094 602, 22 873 057 et 28 974 635 octets. |
+
+Le résultat sur les racines porte sur un lancement concluant de Claude Desktop en mode Chat, sans requête de modèle ni dossier personnel exposé par la sonde. Pour cette version de Claude, un dossier destiné aux outils AgentBridge peut être autorisé dans l’écran **Sécurité**. L’essai ne couvre ni Cowork, ni Claude Code, ni le premier lancement d’un profil Claude vierge. [Documentation du gestionnaire de serveurs MCP locaux](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop).
+
+## Version 0.1.4 — Installation automatique et relevés de métadonnées
+
+| Vérification sous Windows 11 x64 | Résultat du 28 novembre 2026 |
+| --- | --- |
+| Suite automatisée | 61 tests passent, avec Codex App Server 0.172.0 en profil isolé. Les tests couvrent la comparaison entre processus, les pages stables, la révocation et les configurations en conflit. |
+| Setup standard | Une installation silencieuse du paquet final en profil temporaire a raccordé les trois clients détectés, sans action dans l’interface. Un raccordement Codex vers le portable 0.1.3 a migré vers le serveur installé, en conservant ses propres options. Les entrées JSON Claude et Cursor ont été préparées. La base AgentBridge comptait zéro autorisation permanente initiale. |
+| Désinstallation standard | Le même essai a retiré le produit de la liste Windows, restauré le TOML Codex temporaire octet pour octet et retiré les entrées JSON ajoutées en conservant celles qui existaient auparavant. Le TOML Codex habituel a le même hachage avant et après l’essai. |
+| Relevés dans Codex | Le serveur installé a relevé trois fichiers dans un dossier approuvé et retrouvé exactement un ajout, une modification et une suppression lors du deuxième relevé. La vue complète contient les trois fichiers présents. Un dossier non approuvé n’a reçu aucune racine. |
+| Audit de livraison | Un appel `batch_metadata` à la 0.1.4 dans Codex a confirmé la taille de quatre artefacts. Interface 8 088 852 octets, serveur 8 093 972 octets, Setup 22 873 904 octets et extension Claude 28 974 110 octets. |
+| Distribution | Setup vérifié aussi en extraction portable. Le SDK découvre onze outils, dont `compare_metadata`, sur le serveur de l’extension MCPB extraite. La prise en charge des racines par Claude Desktop reste à vérifier dans le client. |
+
+Le scénario de comparaison a fait un premier relevé, une comparaison après les trois changements et une lecture de la vue complète. Le texte MCP de ces trois appels occupe respectivement 182, 405 et 589 octets. Le test mesure un seul scénario avec trois fichiers, via App Server sans tour de modèle. Les relevés comparent des tailles et dates de modification. Un changement qui conserve ces deux valeurs peut passer inaperçu. Le parcours d’une arborescence peut chevaucher des modifications de fichiers.
+
+Le Setup déclare les entrées Claude et Cursor en configuration utilisateur. Les résultats de cette version couvrent leur écriture et leur retrait, ainsi que le catalogue MCP au SDK. L’approbation et la disponibilité dans un client restent soumises à ses propres réglages. [Configuration dans Claude Desktop](https://py.sdk.modelcontextprotocol.io/get-started/real-host/), [approbations dans Cursor](https://cursor.com/docs/mcp#tool-approval).
+
+## Version 0.1.3 — Dossiers approuvés et inventaire Codex
+
+| Vérification sous Windows 11 x64 | Résultat du 28 novembre 2026 |
+| --- | --- |
+| Suite automatisée | 55 tests passent, dont Codex App Server 0.172.0 en profil isolé. Le SDK vérifie aussi qu’un appel sans dossier de session ne reçoit aucune racine. |
+| Interface et raccordement | L’interface empaquetée 0.1.3 affiche une autorisation explicite de lecture des métadonnées. Le raccordement depuis **Connexions** a enregistré le serveur compilé et le marqueur du profil isolé dans le TOML. Le hachage du TOML Codex habituel est identique avant et après les essais. |
+| Accès automatique dans Codex | Le binaire enregistré depuis l’interface détecte le dossier approuvé de la session. Une seconde session, ouverte sur un dossier non approuvé, reçoit zéro racine alors que le `cwd` du serveur MCP pointe vers le dossier approuvé. Les deux sessions se terminent avec zéro autorisation persistante. |
+| Audit de livraison dans Codex | Un appel `batch_metadata` au binaire 0.1.3 dans le dossier approuvé confirme la taille des quatre fichiers de livraison. Interface 8 075 489 octets, serveur 8 080 609 octets, Setup 22 862 233 octets et extension Claude 28 961 001 octets. Tâche clôturée avec succès, sans tour de modèle. |
+| Paquets Windows et Claude | Extraction portable du Setup réussie avec dix outils. Archive MCPB contrôlée intégralement, 1 126 entrées, manifeste 0.1.3 et serveur identique au binaire Windows par SHA-256. Le SDK MCP découvre dix outils dans l’extension extraite et confirme l’absence de racines initiales. |
+| Racines dans Claude Desktop | Vérification non concluante sur Claude Desktop 6.28899.6. Trois lancements de la sonde locale, dont un via le paquet MSIX, ont donné zéro requête `initialize` reçue. Les entrées de configuration temporaires ont été retirées. Le mécanisme `roots/list` reste vérifié avec le SDK MCP. |
+
+Lorsque le client annonce `roots/list`, AgentBridge vérifie les racines locales de la session avec l’autorisation par profil. Le repli Codex utilise le dossier du tour transmis dans `codex/sandbox-state` et vérifie son approbation dans le profil enregistré. Les appels sans indication du dossier peuvent utiliser les autorisations manuelles. [Métadonnées de session dans Codex 0.172.0](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/src/mcp_tool_call.rs#L1028-L1085).
+
+### Inventaire des sources avec GPT-6.2-Sol
+
+Le serveur 0.1.3 compilé a inventorié les 13 modules Python de `agentbridge/` avec `search_files`. Le précontrôle sans modèle a comparé trois pages par vue, à cinq résultats maximum par page. Les chemins, leur ordre, le total, les exclusions et la fin de pagination concordent. Le texte cumulé passe de 1 673 à 489 octets, soit 70,8 % de moins sur les trois pages.
+
+Quatre sessions Codex CLI 0.172.0 éphémères ont exécuté deux paires dans l’ordre `metadata`, `paths`, puis `paths`, `metadata`. Chaque session a utilisé GPT-6.2-Sol avec l’effort bas, une base temporaire, le cache AgentBridge désactivé et une page de 100 résultats au maximum. Pour chaque tour, le JSONL et le journal SQLite confirment un seul appel réussi à `agentbridge.search_files`. Les quatre réponses finales correspondent à l’inventaire local trié. [CSV des quatre essais](dist/0.1.3/banc-codex.csv).
+
+| Mesure | Vue `metadata` | Vue `paths` | Écart observé |
+| --- | ---: | ---: | ---: |
+| Inventaires vérifiés | 2 / 2 | 2 / 2 | 13 fichiers par essai |
+| Appels MCP par inventaire | 1 | 1 | 0 |
+| Octets de texte MCP par appel | 1 443 | 259 | −82,1 % |
+| Durée médiane de bout en bout | 8,824 s | 6,949 s | −1,875 s |
+| Tokens d’entrée en cache par essai | 14 976 | 14 976 | 0 |
+| Tokens d’entrée hors cache, médiane | 15 776 | 15 259 | −517, soit −3,3 % |
+| Tokens d’entrée et de sortie, médiane | 30 901 | 30 358 | −543, soit −1,8 % |
+
+Les écarts de tokens totaux sont de −531 et −555 pour les deux paires. Les octets mesurent le texte UTF‑8 renvoyé par AgentBridge. Les tokens couvrent le tour complet, dont les instructions du client et la réponse du modèle. Les durées incluent le lancement de la CLI et le modèle. Deux paires sur un inventaire donnent une mesure de ce scénario. Le compte utilisé ne fournit aucune mesure de coût pour ces tours.
+
+```powershell
+uv run --locked python packaging\benchmark_codex.py --scope agentbridge --pattern '*.py' --pairs 2 --csv dist\0.1.3\banc-codex.csv
+```
+
+## Version 0.1.2 — Exports CSV et workflow validé
+
+| Nouveau | Vérification |
+| --- | --- |
+| Export des tâches | Un CSV par export, une ligne par tâche. Les appels, erreurs, durées, octets, accès au cache, reprises déclarées et reprises du workflow sont exportés. Les tests couvrent les tâches ouvertes, le fichier vide, l’absence de chemins et d’identifiants, et la conservation du CSV précédent en cas d’échec d’écriture. |
+| Export du banc | Deux lignes lorsque les deux variantes ont tourné. Le CSV conserve les mesures disponibles, indique si les résultats concordent et laisse les coûts et tokens inconnus vides. |
+| Workflow `metadata_batch_v1` | Activation séparée par profil après comparaison avec les lectures unitaires, sur deux jeux temporaires. Réessai à l’unité des éléments en erreur, respect de la révocation et comptage des reprises dans SQLite. Aucun chemin demandé n’est stocké. |
+| Interface Windows | Un essai de l’interface avec une base temporaire a exporté une tâche avec ses trois appels et les deux variantes du banc. L’écran Optimisation a activé, testé puis désactivé le workflow pour Codex. |
+| Compatibilité de l’historique | Migration additive de la base 0.1.1 vérifiée, y compris lors d’ouvertures concurrentes. Les anciennes tâches restent exportables et leurs nouveaux compteurs commencent à zéro. |
+| Audit des fichiers livrés | Le serveur 0.1.2 empaqueté a vérifié les quatre fichiers de sa distribution avec `run_workflow`. Un fichier volontairement absent a déclenché une reprise et une erreur persistante. Son export affiche une reprise du workflow, zéro reprise déclarée et aucun chemin personnel. |
+| Codex et Cursor CLI | Codex a appelé `status` sur le binaire 0.1.2 dans un profil temporaire. Cursor CLI Windows 2026.11.22-e9042b2 a découvert les dix outils, dont `run_workflow`, après approbation de l’entrée MCP temporaire. Le test Cursor a demandé un catalogue d’outils, sans compte ni tour de modèle. [Documentation MCP de Cursor CLI](https://prod.cursor.com/docs/cli/mcp). |
+| Distribution Windows x64 | Setup 0.1.2 vérifié en extraction portable sous Windows 11. Version et dix outils vérifiés. Le paquet Claude `.mcpb` a été extrait et son serveur testé au SDK. Le test dans l’application Claude Desktop est documenté pour la 0.1.1. |
+
+Les 41 tests automatisés passent, dont le test Codex réel en profil isolé. La connexion depuis l’éditeur graphique Cursor reste à vérifier.
+
+## Version 0.1.1 — Diagnostic des connexions
+
+| Vérification | Résultat |
+| --- | --- |
+| Écran Connexions | Installation, configuration utilisateur, processus actifs et activation du profil sont affichés séparément. Le fichier `mcp.json` de Cursor reste visible même quand l’application est introuvable. |
+| Diagnostic MCP local | Les profils Codex, Claude Desktop et Cursor découvrent chacun les neuf outils et répondent à `status`. Le diagnostic se déroule dans une base temporaire, avec zéro appel ajouté au journal utilisateur. |
+| Suite de tests | 28 tests automatisés passent, dont le test réel Codex en profil temporaire. |
+| Paquet Windows x64 | L’interface 0.1.1 s’ouvre avec une base temporaire. Le Setup 0.1.1 a passé l’extraction portable sous Windows 11. AgentBridge 0.1.1 a lui-même vérifié trois fichiers de sa distribution en un appel groupé, sans erreur. |
+
+Les paquets 0.1.0 et 0.1.1 occupent des dossiers séparés. Les empreintes des fichiers de distribution de la 0.1.0 sont inchangées et son interface est restée ouverte pendant la validation. Le parcours d’installation standard a été vérifié sur la 0.1.0.
+
+### Extension Claude Desktop 0.1.1, vérifiée le 23 novembre 2026
+
+| Vérification | Résultat |
+| --- | --- |
+| Paquet MCPB | Manifeste conforme au schéma MCPB 0.3, 1 126 entrées contrôlées et binaire serveur identique au binaire de la distribution Windows. |
+| Application Claude Desktop 6.28899.6 sous Windows | Import local réussi. Claude affiche **Running** dans les serveurs MCP locaux et propose **AgentBridge** dans le menu **Plugins** du chat. |
+| Base SQLite et permissions | Le processus lancé par Claude partage la base utilisée par l’application AgentBridge. Aucun dossier n’était autorisé pour Claude pendant le test. |
+| Catalogue d’outils | Un client du SDK MCP a découvert les neuf outils attendus et appelé `status` avec l’exécutable extrait par Claude. Aucun prompt de modèle envoyé. |
+| Fin du test | Désinstallation de l’extension de test vérifiée dans Claude Desktop. |
+
+Le dossier de travail autorisé par l’utilisateur a servi à une vérification de maintenance via AgentBridge dans Codex. Une recherche ciblée a inventorié les dix modules Python. Un appel groupé a vérifié six documents, fichiers de configuration ou artefacts de la version 0.1.1. L’audit du paquet Claude a ensuite vérifié le script de construction, le `.mcpb` et le binaire source dans un seul appel groupé. Les deux tâches ont été clôturées sans erreur. Ces audits ne constituent pas une nouvelle comparaison de performance.
+
+## Version 0.1.0 — Couverture du MVP
+
+| Fonction | Vérification |
+| --- | --- |
+| Application et quatre écrans Windows | Ouverture du binaire empaqueté et construction des quatre écrans avec une base temporaire. |
+| Installation Windows x64 | Extraction portable vérifiée avec runtime embarqué et permissions initiales vides. Installation standard par utilisateur vérifiée dans un dossier temporaire, avec lancement réel depuis le raccourci du menu Démarrer. Le désinstalleur a retiré les binaires, le raccourci et l’entrée de désinstallation Windows. |
+| MCP et Codex | Neuf outils MCP découverts. Initialisation, appel sans compte, erreurs et reconnexion vérifiés. Codex a appelé `status` depuis un profil temporaire avec le serveur source, le binaire compilé et le paquet installé via le Setup standard. |
+| Claude Desktop et Cursor | Les extraits générés lancent le binaire MCP avec un client SDK indépendant. Neuf outils et isolation des autorisations vérifiés pour chaque profil. L’essai initial de Claude en profil isolé et par fichier JSON n’avait pas créé de session MCP. La validation 0.1.1 par extension est détaillée ci-dessus. Une configuration Cursor existe, mais son exécutable reste introuvable sur ce poste. |
+| Sécurité | Refus des traversées et d’une jonction Windows, isolation par profil, réaction à la révocation en cours d’appel, suspension et effacement de l’historique couverts. |
+| Optimisation et apprentissage | Sorties équivalentes, cache, pagination, erreurs de lot et détection de séquences dans des tâches distinctes couvertes. |
+
+18 tests automatisés passent avec le test Codex activé. Vérification effectuée sous Windows 11 x64 (build 26300) avec Python 3.12.10. Sur Windows 10 x64, la compatibilité sera documentée à partir des retours utilisateurs. Les exécutables sont fournis sans signature de distribution.
+
+## Banc local mesuré
+
+Sur 180 fichiers fictifs, chaque variante recherche le même ensemble puis récupère les métadonnées de huit fichiers. La variante de référence fait une lecture par fichier et renvoie du JSON indenté. La variante optimisée utilise le cache, un appel groupé et du JSON compact. Les chiffres incluent les appels de début et de fin de tâche. Les métadonnées retournées ont été comparées intégralement.
+
+| Mesure | Référence | Optimisée |
+| --- | ---: | ---: |
+| Tâches réussies / terminées | 12 / 12 | 12 / 12 |
+| Appels aux outils | 132 | 48 |
+| Taille UTF-8 du texte des outils | 29 196 octets | 23 388 octets |
+| Réponses servies par le cache | 0 | 11 |
+| Durée locale médiane par tâche | 106,75 ms | 38,48 ms |
+| Erreurs / reprises | 0 / 0 | 0 / 0 |
+| Tokens et coût par tâche réussie | Indisponibles | Indisponibles |
+
+Sur cette exécution, le nombre d’appels a baissé de 63,6 % et la taille du texte de 19,9 %. Les durées incluent le code Python, les lectures de métadonnées et SQLite. Elles varient avec la machine et excluent la latence de Codex, du transport MCP et du modèle. Le scénario répète la même recherche pour mesurer le cache chaud.
+
+## Cas réel — Inventaire des sources d’AgentBridge dans Codex
+
+Le 22 novembre 2026, le serveur AgentBridge empaqueté a été utilisé via Codex App Server pour inventorier le dossier `agentbridge/` du projet lui-même. L’inventaire a vérifié que les neuf modules Python étaient présents et non vides. Ils totalisaient 71 154 octets. Le profil Codex et la base SQLite de mesure étaient temporaires. Les empreintes SHA-256 des sources étaient identiques avant et après l’essai.
+
+Chaque variante a effectué cinq inventaires des mêmes fichiers, en alternant l’ordre des variantes. Chaque inventaire effectuait une recherche `*.py`, puis neuf appels `file_metadata` ou un seul appel `batch_metadata`. Le cache était désactivé et le JSON compact était utilisé dans les deux variantes. Le nombre d’appels inclut `task_open` et `task_close`. La découverte initiale du dossier était hors mesure.
+
+| Mesure | Lecture unitaire | Lecture groupée |
+| --- | ---: | ---: |
+| Inventaires réussis | 5 / 5 | 5 / 5 |
+| Appels MCP par inventaire | 12 | 4 |
+| Durée médiane par inventaire via Codex App Server | 110,97 ms | 41,39 ms |
+| Octets de texte par inventaire | 2 060 | 2 091 |
+| Erreurs / reprises | 0 / 0 | 0 / 0 |
+
+Les métadonnées des deux variantes étaient identiques. Le regroupement a réduit les appels de 66,7 % et la durée médiane de 62,7 % sur cette machine. Le texte des outils a augmenté de 31 octets par inventaire à cause de l’enveloppe de la réponse groupée. L’essai a déclenché des appels MCP dans Codex sans lancer de tour de modèle. Il mesure le parcours local, sans mesure de tokens ni de coût API.
+
+## Cas réel avec modèle — Contrôle de la livraison 0.1.1
+
+Le 23 novembre 2026, deux sessions Codex CLI éphémères ont contrôlé quatre fichiers réels de la 0.1.1. Les deux sessions ont utilisé GPT-6.2-Sol avec le même effort de raisonnement et un tour chacune. La consigne demandait de vérifier la présence et les tailles de `AgentBridge.exe`, `AgentBridgeMcp.exe`, `AgentBridge-Setup-x64.exe` et `AgentBridge-Claude.mcpb`. La référence appelait `file_metadata` pour chaque fichier. La variante groupée appelait `batch_metadata` une fois. Le cache local AgentBridge était désactivé dans les deux variantes.
+
+| Mesure | Lecture unitaire | Lecture groupée |
+| --- | ---: | ---: |
+| Fichiers présents et de taille exacte | 4 / 4 | 4 / 4 |
+| Appels MCP observés | 4 | 1 |
+| Erreurs MCP | 0 | 0 |
+| Durée de bout en bout, lancement CLI inclus | 11,199 s | 10,977 s |
+| Texte des réponses MCP | 491 octets | 517 octets |
+| Tokens d’entrée déclarés par Codex | 54 765 | 54 739 |
+| Dont tokens d’entrée en cache côté modèle | 35 840 | 35 840 |
+| Tokens de sortie déclarés par Codex | 197 | 193 |
+| Total de tokens d’entrée et de sortie | 54 962 | 54 932 |
+
+Les deux résultats correspondent à la taille relevée sur disque pour chacun des quatre fichiers. Le regroupement a réduit le nombre d’appels de 75 %. L’écart total de 30 tokens (environ 0,05 %) et l’écart de 0,222 s ont été observés sur une paire d’essais. Ils ne permettent pas d’établir un gain reproductible. Le compte ChatGPT utilisé pour l’essai n’a fourni aucune mesure de coût pour ces deux tours.
+
+## Limites vérifiées
+
+- La mesure couvre les appels reçus par les outils AgentBridge après validation des arguments. Le client peut exécuter d’autres opérations hors de ce périmètre. Les données de facturation, quotas et tokens ne figurent pas dans ces réponses MCP.
+- Les séquences répétées recommandent des outils déterministes. La 0.1.2 permet la validation et la réutilisation du workflow intégré de métadonnées. La création automatique de nouveaux workflows, l’exécution par API d’applications ou par interface Windows et les réponses différentielles restent à développer.
+- Le cache des métadonnées est propre à chaque processus et peut conserver un instantané pendant 12 secondes. L’arrêt d’urgence et les permissions sont lus dans SQLite. Une opération en cours qui détecte un changement de réglages écarte son résultat avant de le transmettre.
+- Les autorisations sont propres aux profils configurés. La sécurité du compte Windows et du client reste applicable, notamment au partage des métadonnées avec le fournisseur du modèle lorsque le client le consulte.
