@@ -1,25 +1,31 @@
 # AgentBridge
 
-AgentBridge aide Codex et d’autres clients MCP à retrouver des fichiers Windows et à suivre les changements d’un dossier. Il renvoie les chemins et les métadonnées des dossiers autorisés. Il fonctionne sans compte ni clé API supplémentaire.
+AgentBridge is a local Windows MCP server for tracking file changes with Codex and compatible AI clients. Give an assistant the paths, metadata, or change counts it needs from folders you approve. Snapshots stay in a local database and can be reused in a new chat.
 
-## Installer sous Windows
+[**Download for Windows x64**](https://github.com/djubg/AgentBridge/releases/latest/download/AgentBridge-Setup-x64.exe) · [Installation guide](docs/guide.md) · [Roadmap](ROADMAP.md)
 
-1. [**Télécharger AgentBridge pour Windows x64**](https://github.com/djubg/AgentBridge/releases/latest/download/AgentBridge-Setup-x64.exe). Connectez-vous à GitHub avec un compte qui a accès au dépôt privé.
-2. Lancez le Setup et gardez cochée l’option **Relier les clients IA installés et utiliser les dossiers déjà approuvés**.
-3. Ouvrez un chat Codex dans un dossier déjà approuvé. Si Codex était ouvert pendant l’installation, relancez-le.
+## Get started with Codex
 
-Dans Claude Desktop, autorisez le dossier une fois dans **AgentBridge → Sécurité** pour le profil **Claude Desktop**. Le [guide](docs/guide.md) couvre aussi l’extension Claude et les autres profils. L’installation et la mise à niveau ont été vérifiées sous Windows 11 x64.
+1. Run the Windows installer. Keep **Connect installed AI clients and use their already approved folders** selected.
+2. Open or restart Codex and start a chat in a folder Codex already trusts.
+3. Try this prompt.
 
-## Reprendre le travail sur un dossier
+> Use AgentBridge to tell me which files were added, modified, or removed in this folder. If there is no previous snapshot, create one.
 
-> Avec AgentBridge, dis-moi uniquement quels fichiers ont été ajoutés, modifiés ou supprimés dans ce dossier. Si c’est le premier passage, crée un relevé de référence.
+On the next check, ask for the changed paths or just the number of changes. For an inventory, ask for paths only when sizes and timestamps are unnecessary. The server reads file metadata. Your AI client can pass the resulting metadata to its model.
 
-Dans le même dossier et avec le même profil, l’agent peut comparer les changements avec le dernier relevé disponible, y compris depuis un nouveau chat. Pour un inventaire, demandez les chemins seuls si les tailles et les dates ne vous servent pas.
+## Supported workflows
 
-Depuis la 1.0, demandez « combien de fichiers ont changé ? » pour obtenir les compteurs sans renvoyer tous les chemins. Pour garder une copie, ouvrez **Tableau de bord → Exporter un relevé (CSV)…**.
+| Client | Verified setup |
+| --- | --- |
+| Codex | Automatic access to the approved folder in the tested Windows setup. Snapshots carried over between two chats. |
+| Claude Desktop | The installer configures the tested desktop profile. In Chat mode, approve each folder once in AgentBridge under **Sécurité** (Security). An [MCPB extension](https://github.com/djubg/AgentBridge/releases/latest/download/AgentBridge-Claude.mcpb) is also available. |
+| Cursor CLI | Tool discovery verified after client approval in 0.1.2. Snapshot resumption tested separately through the MCP SDK. |
 
-## Quel effet sur les tokens ?
+The installer offers English and French. The 1.0.0 desktop interface is in French. Installation and upgrades were verified on Windows 11 x64. The installer is unsigned and its SHA-256 checksum is published with the release.
 
-Dans deux paires de conversations Codex de deux tours, demander les différences a réduit les **tokens totaux d’environ 12 %** sur le dossier de test. Le gain dépend du scénario. Les limites du chat et de l’abonnement restent définies par le fournisseur. [Résultats et limites](RAPPORT.md#deux-tours-successifs-dans-codex).
+## Measured in Codex
 
-[Versions](https://github.com/djubg/AgentBridge/releases) · [Guide d’utilisation et de développement](docs/guide.md) · [Résultats et méthode](RAPPORT.md) · [Feuille de route](AGENTS.md)
+In two paired runs of two-turn conversations, returning file changes instead of full snapshots used about **12% fewer total tokens** in the tested scenario. Across two AgentBridge Git revision transitions, counts alone reduced MCP output from **1,759 to 361 bytes** compared with changed paths, with a **0.49% to 0.71%** reduction in total tokens. These are results for the tested tasks. Model context and usage limits depend on the provider. [Methods, raw data, and limitations](BENCHMARKS.md).
+
+[Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/djubg/AgentBridge/issues/new/choose) · [MIT License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

@@ -1,65 +1,67 @@
-# Guide AgentBridge
+# AgentBridge guide
 
-[Accueil et téléchargement](../README.md)
+[Project home and downloads](../README.md)
 
-## Installation et connexions
+The AgentBridge 1.0 desktop app uses French labels. This guide quotes those labels so you can find them on screen. Windows Setup offers English and French.
 
-Le Setup standard détecte Codex, Claude Desktop et Cursor et prépare leurs configurations locales. Il utilise le profil `Claude-Data` lorsque Claude Desktop MSIX l’a créé. Fermez le client ou relancez-le pour qu’il relise les réglages. Le parcours portable laisse la configuration à l’utilisateur. Pour les autorisations de Cursor, consultez sa [documentation MCP](https://cursor.com/docs/mcp#tool-approval).
+## Installation and connections
 
-La fermeture de la fenêtre la place dans la zone de notification Windows. Le menu de l’icône permet de la rouvrir, de mettre les outils en pause ou de quitter l’interface. Le processus MCP appartient au client qui l’a lancé. L’**Arrêt d’urgence** suspend les outils même si un client conserve son processus ouvert. **Déconnecter Codex** retire l’entrée correspondante et suspend le profil. Pour Claude Desktop ou Cursor, fusionnez l’extrait affiché dans **Connexions** avec la configuration existante de l’application. L’interface peut suspendre ces profils. Le retrait de leur entrée MCP se fait dans leur configuration.
+The standard Setup detects Codex, Claude Desktop, and Cursor and prepares their local configurations. For the MSIX edition of Claude Desktop, it uses the `Claude-Data` profile once Claude has created it. Restart a running client so it can load the updated settings. With a portable installation, configure each client yourself. For Cursor's per-tool approvals, see [Cursor's MCP documentation](https://cursor.com/docs/mcp#tool-approval).
 
-Dans **Connexions**, sélectionnez un profil pour lire sa configuration MCP, le nombre de processus actifs, le dernier état des dossiers observé et le nombre d’autorisations manuelles. L’écran distingue un client qui n’annonce pas de dossiers, une réponse vide, des dossiers refusés et une demande qui échoue. **Tester le MCP local** vérifie que le serveur démarre avec une base temporaire sans dossiers autorisés. Pour Cursor, le diagnostic de configuration vérifie `%USERPROFILE%\.cursor\mcp.json`.
+Closing the AgentBridge window sends it to the Windows notification area. The tray icon opens the window, pauses tools, or exits the interface. The MCP process belongs to the client that launched it. **Arrêt d’urgence** pauses tools even if the client keeps its MCP process running. **Déconnecter Codex…** removes AgentBridge's matching Codex entry and suspends that profile. For manual setup in Claude Desktop or Cursor, merge the snippet shown in **Connexions** into the client's configuration. You can suspend either profile in AgentBridge and remove a manually configured MCP entry in the client configuration.
 
-Lors d’une mise à niveau, le Setup réutilise le raccordement standard ou migre un paquet portable AgentBridge reconnu qui utilise la même base Codex. La désinstallation retire les entrées ajoutées par le Setup et rétablit le raccordement portable qu’il a migré. Les réglages et l’historique utilisent la même base locale.
+In **Connexions**, select a profile to see its MCP configuration, number of active processes, last observed session-folder status, and number of manual grants. Session-folder statuses distinguish an unadvertised capability, an empty response, rejected folders, and a failed request. **Tester le MCP local** checks whether the server starts with a temporary database and no folder grants. The Cursor configuration check reads `%USERPROFILE%\.cursor\mcp.json`.
 
-Dans **Sécurité**, la case **Autoriser la lecture des métadonnées des dossiers de travail approuvés pour ce profil** permet de suivre les dossiers de session annoncés par un hôte MCP. Si Codex n’annonce pas de dossiers, AgentBridge vérifie le dossier du tour fourni par Codex et son approbation dans le profil identifié par **Connecter Codex**. Si le client omet cette information, l’accès passe par les autorisations manuelles. Si l’interface affiche **À reconnecter**, retirez puis recréez le raccordement depuis AgentBridge.
+During an upgrade, Setup reuses the standard MCP entry or migrates a recognized portable AgentBridge entry for Codex when it uses the same database. Uninstalling removes entries added by Setup and restores a portable Codex entry that Setup migrated. The local database preserves settings and history across upgrades.
 
-### Installer l’extension locale dans Claude Desktop
+In **Sécurité**, select **Autoriser la lecture des métadonnées des dossiers de travail approuvés pour ce profil** to let the profile use session folders announced by the MCP host. When Codex omits the MCP roots capability, AgentBridge can use the per-turn folder supplied by Codex after checking its approval in the profile registered through **Connecter Codex…**. If Codex supplies neither, use a manual grant. If the interface shows **À reconnecter**, disconnect and reconnect Codex from AgentBridge.
 
-Pour le parcours par extension, dans **Paramètres → Application de bureau → Extensions → Gérer → Paramètres avancés → Installer une extension**, sélectionnez [AgentBridge-Claude.mcpb](https://github.com/djubg/AgentBridge/releases/latest/download/AgentBridge-Claude.mcpb). Après installation, l’entrée **AgentBridge** doit afficher **Running** dans **Serveurs MCP locaux**. Le paquet contient le serveur Windows x64 et son runtime. Claude affiche une confirmation pour cette extension locale non vérifiée. [Documentation Claude Desktop](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop).
+### Install the local extension in Claude Desktop
 
-Le profil **Claude Desktop** utilise la base locale d’AgentBridge. Le mode Chat testé dans Claude Desktop 6.28899.6 ne fournit pas de dossiers de session via `roots/list`. Pour lui donner accès aux métadonnées d’un dossier, autorisez ce dossier pour Claude Desktop depuis **Sécurité**. Pour régénérer l’extension depuis le paquet Windows compilé, exécutez `py -3.12 packaging\build_claude.py`.
+For the extension installation option, open **Settings → Desktop app → Manage** next to **Extensions**, then open **Advanced settings → Install Extension…**. Select the [AgentBridge-Claude.mcpb download](https://github.com/djubg/AgentBridge/releases/latest/download/AgentBridge-Claude.mcpb). Claude asks you to confirm the installation of the local extension. Once installed, AgentBridge should show **Running** under **Local MCP servers**. The bundle includes the Windows x64 server and its runtime. [Claude Desktop documentation](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop).
 
-| Client | Raccordement par le Setup | Accès au dossier et couverture |
+The **Claude Desktop** profile uses the local AgentBridge database. The tested Chat mode in Claude Desktop 6.28899.6 omitted the `roots` capability and rejected `roots/list`. To grant metadata access, choose Claude Desktop in **Sécurité** and use **Autoriser un dossier…**. To rebuild the extension from the compiled Windows package, run `py -3.12 packaging\build_claude.py`.
+
+| Client | Setup connection | Folder access and verification |
 | --- | --- | --- |
-| Codex | Vérifié dans un profil Windows isolé | Reprise vérifiée dans deux chats du même dossier déjà approuvé, sans autorisation manuelle. Le dossier non approuvé reste inaccessible. |
-| Claude Desktop | Écriture du profil MSIX vérifiée et démarrage natif du MCP confirmé en mode Chat | Autorisation AgentBridge par dossier. La reprise a été vérifiée sur le profil Claude avec le SDK MCP. |
-| Cursor CLI | Écriture de la configuration vérifiée | Découverte des outils après approbation validée en 0.1.2. Reprise vérifiée au SDK avec autorisation manuelle sur le profil Cursor. |
-| Autre hôte MCP stdio | Raccordement à partir de la configuration du client | L’accès automatique requiert les dossiers de session annoncés par l’hôte. Les résultats dépendent du client. |
+| Codex | Verified in an isolated Windows profile | Resuming work across two chats in the same previously approved folder worked without a manual grant. The unapproved folder remained inaccessible. |
+| Claude Desktop | Setup wrote to the MSIX profile. Claude Desktop launched the server in Chat mode. | Grant the folder in AgentBridge. Resuming work on the Claude profile was verified through the MCP SDK. |
+| Cursor CLI | Setup wrote the local configuration. | Tool discovery after approval was verified in 0.1.2. Resuming work was verified through the SDK with a manual grant for the Cursor profile. |
+| Other stdio MCP hosts | Configure the server in the client. | Automatic access depends on the session folders announced by the client. |
 
-## Données, permissions et mesures
+## Data, permissions, and measurements
 
-- Le transport MCP est `stdio`, au travers des flux du processus enfant. Les chemins transmis aux outils sont relatifs à un dossier autorisé. Les lecteurs réseau, liens, jonctions et noms Windows ambigus sont exclus. Le serveur ne lit aucun contenu de fichier. Les profils sont dérivés de la commande de lancement et partagent le compte Windows courant. Tout processus qui utilise déjà ce compte conserve les permissions que Windows lui accorde.
-- Les listes et recherches présentent jusqu’à 100 résultats par page, un total, les exclusions et un curseur de continuation. Elles examinent au maximum 5 000 entrées sur 12 niveaux. Si la limite est atteinte, utilisez un sous-dossier. Le cache en mémoire par processus est valable 12 secondes. `fresh=true` force une nouvelle lecture. Après une modification des résultats, un curseur peut expirer. Reprenez alors à la première page.
-- `search_files(view="paths")` renvoie les chemins dans `items`. La vue `metadata`, utilisée par défaut, renvoie aussi leur type, leur taille et leur date de modification.
-- Le journal SQLite se trouve dans `%LOCALAPPDATA%\AgentBridge\state.sqlite3`. Il contient les noms d’outils, les états, les durées et les tailles des réponses, sans les arguments ni le contenu des réponses. **Effacer l’historique** supprime les appels et les tâches de la base active. Les copies et sauvegardes de la base relèvent du système qui les conserve.
-- `task_open` et `task_close` regroupent les appels qui portent le `task_id` obtenu à l’ouverture. La réussite et le nombre de reprises éventuelles sont déclarés par le client. Une tâche sans clôture reste ouverte et est exclue du calcul du taux de réussite.
-- **Optimisation** détecte les paires d’outils répétées dans au moins deux tâches déclarées réussies. Le regroupement `batch_metadata` se lance sur demande et rapporte les erreurs par chemin. Le bouton **Lancer le banc local** compare le jeu de données fictif avec et sans cache, JSON compact et regroupement.
-- Les octets économisés dans le tableau de bord représentent la différence de mise en forme du même résultat JSON. Les compteurs de tokens utilisés dans le banc Codex proviennent de Codex CLI. [Scénarios et résultats](../RAPPORT.md).
+- MCP uses `stdio` over the child process streams. Paths passed to tools are relative to an authorized folder. The server skips network drives, links, junctions, and ambiguous Windows names. It reads file metadata only. The launch command determines the profile. All profiles run under the current Windows account, and processes on that account keep their existing Windows permissions.
+- Directory listings and searches return up to 100 results per page, a total, exclusion counts, and a continuation cursor. They scan up to 5,000 entries across 12 directory levels. If you reach the scan limit, use a subfolder. Each server process has a 12-second in-memory cache. Use `fresh=true` for a fresh read. If a cursor expires because the results changed, start again from the first page.
+- `search_files(view="paths")` returns paths in `items`. The default `metadata` view also returns the type, size, and modification date.
+- The SQLite journal is at `%LOCALAPPDATA%\AgentBridge\state.sqlite3`. It records tool names, outcomes, durations, and response sizes. Logged calls omit arguments and response bodies. **Effacer l’historique** clears calls, tasks, learned sequences, and snapshots from the active database. Database copies and backups are managed separately by the system that keeps them.
+- `task_open` and `task_close` group calls that carry the `task_id` returned by `task_open`. The client reports success and the number of retries, if any. A task remains open until closed, and the success rate excludes open tasks.
+- **Optimisation** detects tool pairs that recur in at least two tasks reported as successful. Call `batch_metadata` to read multiple paths in one request. The response reports errors by path. **Lancer le banc local** compares a sample dataset with and without caching, compact JSON, and batching.
+- The dashboard's byte savings compare two serializations of the same JSON result. Codex reports the token counts used by the Codex model benchmark. [Benchmark scenarios and results](../BENCHMARKS.md).
 
-### Exporter les mesures
+### Export measurements
 
-Dans **Tableau de bord**, **Exporter les tâches (CSV)…** produit une ligne par tâche, avec le profil, l’état, la durée et les compteurs. Une tâche ouverte apparaît avec une fin vide. Le fichier distingue les reprises déclarées par le client des reprises unitaires du workflow. Il contient les mesures des appels associés à une tâche, sans chemins, arguments ni réponses. Dans **Optimisation**, lancez le banc local, puis utilisez **Exporter le banc (CSV)…** pour enregistrer les deux variantes. Les mesures indisponibles restent vides.
+In **Tableau de bord**, click **Exporter les tâches (CSV)…** to write one row per task with its profile, outcome, duration, and counters. An open task has a blank finish time. The CSV distinguishes client-reported retries from individual fallback reads in a workflow. It includes measurements for calls linked to each task and omits paths, arguments, and responses. In **Optimisation**, run the local benchmark and use **Exporter le banc (CSV)…** to save both variants. Missing measurements appear as blank cells.
 
-### Suivre les changements d’un dossier
+### Track changes in a folder
 
-Demandez à votre agent de relever les changements d’un dossier autorisé. `compare_metadata` établit la référence au premier appel. Les appels suivants renvoient les fichiers ajoutés, modifiés et supprimés, puis avancent la référence. `view="counts"` actualise le relevé et renvoie seulement les compteurs. Son `changes_cursor` permet de reprendre les détails avec `view="changes"` sans nouveau parcours. `view="full"` relit le dernier relevé complet. Utilisez `next_cursor` avec les mêmes paramètres pour lire la suite avant de lancer une autre comparaison.
+Ask your agent for changes in an authorized folder. The first `compare_metadata` call establishes a baseline. Later calls return added, modified, and removed files and advance the baseline. `view="counts"` updates the snapshot and returns change counts. Use its `changes_cursor` with `view="changes"` to fetch the detail without a fresh scan. `view="full"` reads the last complete snapshot. To continue a paginated response, use `next_cursor` with the same parameters before starting another comparison.
 
-Le format v1 conserve les chemins relatifs, tailles, dates de modification et différences dans SQLite. La liste d’export affiche un libellé local du dossier pour les nouveaux relevés. Les relevés persistent entre sessions, avec un maximum de 16 dossiers ou sous-dossiers par profil. **Effacer l’historique** les efface. Retirer un dossier autorisé efface ses relevés. Le comparateur parcourt les fichiers sans lire leur contenu. Un renommage apparaît comme une suppression et un ajout. Un changement de contenu qui conserve la même taille et la même date de modification peut échapper à la comparaison.
+Snapshot format v1 stores relative paths, sizes, modification dates, and differences in SQLite. For newly recorded snapshots, the export list shows a local folder label. Snapshots persist across sessions, with up to 16 folders or subfolders per profile. **Effacer l’historique** clears them. Revoking a manual folder grant removes snapshots associated with that grant. The comparison scans file metadata. A rename appears as a removal and an addition. A content change can go undetected if its size and modification time stay the same.
 
-Dans **Tableau de bord → Exporter un relevé (CSV)…**, choisissez le relevé puis **Différences** ou **Relevé complet**. Les différences contiennent les chemins relatifs et les catégories `added`, `modified` et `removed`. Le relevé complet contient les chemins relatifs, tailles et dates UTC. Les noms que certains tableurs pourraient traiter comme des formules commencent par une apostrophe dans le CSV.
+In **Tableau de bord → Exporter un relevé (CSV)…**, pick a snapshot and choose **Différences** for changes or **Relevé complet** for the full snapshot. The changes export includes relative paths and the `added`, `modified`, and `removed` categories. The full export includes relative paths, sizes, and UTC modification dates. The CSV prefixes names that could be read as formulas in some spreadsheets with an apostrophe.
 
-Les mesures dans Codex couvrent les appels et la taille des réponses lorsque seul le détail des changements est nécessaire. [Banc reproductible et résultats](../RAPPORT.md#relevé-différentiel-et-relevé-complet-dans-codex).
+The Codex benchmarks measure calls and response sizes when you need the list of changes. [Reproducible benchmark and results](../BENCHMARKS.md#differential-and-full-snapshots-in-codex).
 
-### Réutiliser une lecture groupée
+### Reuse a batch metadata workflow
 
-Dans **Optimisation → Workflow · Métadonnées par lot v1**, sélectionnez le profil client puis cliquez sur **Tester et valider**. AgentBridge vérifie les résultats sur deux jeux de fichiers fictifs et conserve la validation pour ce profil. Le client peut alors appeler `run_workflow` avec le `root_id` d’un dossier autorisé et les chemins relatifs. Les éléments en échec sont retentés à l’unité. La réponse indique le nombre d’erreurs initiales, de reprises et d’erreurs restantes. Vous pouvez retirer la validation depuis le même écran.
+In **Optimisation → Workflow · Métadonnées par lot v1**, select a client profile and click **Tester et valider**. AgentBridge checks results against two sample datasets and saves the validation for that profile. The client can then call `run_workflow` with an authorized folder's `root_id` and relative paths. The workflow retries failed entries individually. The response includes counts for initial errors, retries, and remaining errors. To revoke validation, click **Désactiver ce workflow** in the same section.
 
-## Développer et vérifier
+## Development and verification
 
-Pour suivre une intervention, ouvrez Codex dans le dépôt approuvé et demandez à AgentBridge de créer un relevé du sous-dossier concerné, par exemple `agentbridge/` ou `docs/`. À la reprise, demandez les différences si vous voulez les chemins ou les compteurs si seuls les nombres sont utiles. La comparaison actualise la référence. Utilisez les diffs Git et les tests pour vérifier le contenu du changement.
+To track a change, open Codex in the approved repository and ask AgentBridge to take a snapshot of the affected subfolder, such as `agentbridge/` or `docs/`. When you resume, ask for differences if you need file names, or counts for a summary. Each comparison advances the baseline. Use Git diffs and tests to verify the code changes.
 
-Dans PowerShell, à la racine du projet, avec Python 3.12 et `uv` installés.
+With Python 3.12 and `uv` installed, run these commands in PowerShell from the project root.
 
 ```powershell
 uv sync --locked --python 3.12
@@ -68,7 +70,7 @@ uv run --locked python -m agentbridge benchmark
 uv run --locked python -m unittest discover -s tests -v
 ```
 
-Ajoutez temporairement `AGENTBRIDGE_TEST_CODEX=1` pour le test du client Codex installé. Le test configure un profil temporaire et appelle un outil par l’API locale App Server sans solliciter de modèle.
+Set `AGENTBRIDGE_TEST_CODEX=1` temporarily to test against the installed Codex client. The test configures a temporary profile and calls a tool through the local App Server API without invoking a model.
 
 ```powershell
 $env:AGENTBRIDGE_TEST_CODEX='1'
@@ -76,32 +78,32 @@ uv run --locked python -m unittest discover -s tests -v
 Remove-Item Env:AGENTBRIDGE_TEST_CODEX
 ```
 
-L’interface fournit les chemins absolus à copier dans votre configuration MCP. La commande serveur équivalente est `python -m agentbridge --db <chemin-SQLite-absolu> mcp --client codex`. Utilisez le Python de l’environnement installé par `uv`. Pour isoler les permissions et l’historique, passez le même `--db` à l’interface et au serveur.
+The interface shows absolute paths to copy into your MCP configuration. The equivalent server command is `python -m agentbridge --db <absolute-SQLite-path> mcp --client codex`. Use Python from the `uv` environment. To isolate grants and history, supply the same `--db` to the interface and server.
 
-Reconstruction sur Windows x64. Le premier script construit l’application portable. La variante `-Installer` utilise le compilateur Inno Setup `ISCC.exe`.
+On Windows x64, the first command builds the portable application. The `-Installer` variant uses the Inno Setup compiler `ISCC.exe`. The third command smoke-tests the installer.
 
 ```powershell
 .\build.ps1
-.\build.ps1 -Installer -IsccPath 'C:\chemin\vers\ISCC.exe'
+.\build.ps1 -Installer -IsccPath 'C:\path\to\ISCC.exe'
 py -3.12 packaging\smoke_test.py
 ```
 
-Pour construire dans un dossier versionné pendant qu’un autre paquet est ouvert, donnez la même destination à PyInstaller et à Inno Setup.
+To build into a versioned directory while another package is open, use the same destination for PyInstaller and Inno Setup.
 
 ```powershell
 $releasePath = Join-Path $PWD.ProviderPath 'dist\1.0.0'
 uv run --locked --group build python -m PyInstaller --noconfirm --workpath build\1.0.0 --distpath $releasePath packaging\AgentBridge.spec
-$innoCompiler = 'C:\chemin\vers\ISCC.exe'
+$innoCompiler = 'C:\path\to\ISCC.exe'
 & $innoCompiler '-q' "-dBuildOutput=$releasePath" 'packaging\AgentBridge.iss'
 py -3.12 packaging\smoke_test.py --setup dist\1.0.0\AgentBridge-Setup-x64.exe
 ```
 
-| Fichier | Responsabilité |
+| File | Responsibility |
 | --- | --- |
-| `agentbridge/server.py`, `connection.py` | Serveur MCP officiel et intégrations clientes |
-| `agentbridge/engine.py`, `files.py` | Exécution, permissions de parcours, cache et filtrage |
-| `agentbridge/store.py` | Permissions persistantes, journal, tâches et séquences répétées |
-| `agentbridge/ui.py` | Interface et zone de notification |
-| `agentbridge/benchmark.py` | Comparaison locale, sans modèle ni fichiers personnels |
+| `agentbridge/server.py`, `agentbridge/connection.py` | MCP server built on the official SDK and client integrations |
+| `agentbridge/engine.py`, `agentbridge/files.py` | Tool execution, folder permission checks, caching, and filtering |
+| `agentbridge/store.py` | Persistent permissions, journal, tasks, and repeated tool sequences |
+| `agentbridge/ui.py` | Desktop interface and notification area icon |
+| `agentbridge/benchmark.py` | Local benchmark with synthetic data and no model calls |
 
-Consultez le [rapport de validation](../RAPPORT.md) pour les résultats et la couverture. Références des intégrations [Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=cli), [transport MCP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports), [SDK Python MCP](https://py.sdk.modelcontextprotocol.io/v1/), [Claude Desktop](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop), [Cursor](https://cursor.com/docs/mcp).
+See the [benchmark and validation report](../BENCHMARKS.md) for results and test coverage. Integration documentation is available for [Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=cli), the [MCP transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports), the [MCP Python SDK](https://py.sdk.modelcontextprotocol.io/v1/), [Claude Desktop](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop), and [Cursor](https://cursor.com/docs/mcp).

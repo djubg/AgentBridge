@@ -1,0 +1,24 @@
+name: Bug report
+description: Report a reproducible problem with AgentBridge
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Include AgentBridge, Windows, and your AI client if relevant.
+      placeholder: AgentBridge 1.0.0, Windows 11 x64, Codex
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use a test folder or redact personal paths and credentials.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true

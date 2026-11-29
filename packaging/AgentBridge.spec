@@ -9,13 +9,14 @@ if get_platform() != "win-amd64":
 packaging_dir = Path(SPECPATH).resolve()
 project = packaging_dir.parent
 icon = packaging_dir / "AgentBridge.ico"
-notices = [(str(icon), "agentbridge")]
+notices = [(str(icon), "agentbridge"), (str(project / "LICENSE"), "licenses/AgentBridge"),
+           (str(project / "THIRD_PARTY_NOTICES.md"), "licenses/AgentBridge")]
 for package in distributions():
     for entry in package.files or ():
         if entry.name.lower().startswith(("license", "licence", "copying", "notice")):
             source = package.locate_file(entry)
             if source.is_file():
-                notices.append((str(source), f"licenses/{package.metadata['Name']}"))
+                notices.append((str(source.resolve()), f"licenses/{package.metadata['Name']}"))
 
 python_license = Path(sys.base_prefix) / "LICENSE.txt"
 if python_license.is_file():

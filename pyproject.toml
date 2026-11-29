@@ -1,7 +1,7 @@
 [project]
 name = "agentbridge"
 version = "1.0.0"
-description = "Pont MCP local pour Windows et mesure des optimisations"
+description = "Local Windows MCP server for file metadata and tracking workspace changes"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
