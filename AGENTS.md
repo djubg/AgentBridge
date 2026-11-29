@@ -6,6 +6,8 @@
 
 Utiliser AgentBridge pour les vérifications de métadonnées utiles à sa propre maintenance. Consigner les résultats réels avec leur scénario, le nombre d’essais et les limites de la mesure dans `RAPPORT.md` avant de les citer publiquement.
 
+En développement, relever le sous-dossier concerné avant et après l’intervention si les métadonnées sont utiles. Demander les compteurs pour un bilan, les différences pour identifier les fichiers, et réserver le relevé complet aux inventaires. Vérifier ensuite les modifications avec Git et les tests concernés.
+
 ## État au 28 novembre 2026
 
 | Phase | Type | Tâche | Statut | Résultat ou critère de validation |
@@ -78,4 +80,11 @@ Les 55 tests source passent avec le test Codex réel isolé activé. Le profil C
 | 5 | Distribution | Décider de la signature Windows | Arbitrage terminé | Setup privé sans Authenticode, avec empreintes SHA-256 publiées. La signature reconnue reste tributaire d’un certificat de signature approuvé. |
 | 6 | Livraison | Distribuer la 1.0.0 sur GitHub | Validée | Cycle Windows 0.1.6 → 1.0.0, extraction portable, extension Claude et 69 tests vérifiés. Setup, MCPB et SHA-256 dans la [version privée](https://github.com/djubg/AgentBridge/releases/tag/v1.0.0). |
 
-Première action de la phase suivante. Comparer la vue compteurs et le relevé différentiel sur un cas réel où seul le nombre de changements est demandé. Relever les tokens, les appels et les reprises de détails. Cursor Desktop reste hors du plan actif. Windows 10 reste couvert par les retours utilisateurs.
+### Mesure et usage en développement — 29 novembre 2026
+
+| Type | Mission | Statut | Résultat vérifié |
+| --- | --- | --- | --- |
+| Mesure | Comparer compteurs et différences sur le dépôt | Terminée | Huit tours Codex sur deux changements de révision. 1 759 → 361 octets sur deux tours. Écarts de −0,71 % et −0,49 % de tokens totaux. Quatre reprises des chemins vérifiées. |
+| Usage | Utiliser AgentBridge pour développer AgentBridge | Mis en pratique | Métadonnées de sept fichiers contrôlées en lot. La 1.0.0 a identifié l’édition de `docs/guide.md` sur le dépôt de travail. |
+
+Première action de la phase suivante. Relever une nouvelle intervention de code sur le dossier concerné et utiliser les différences pour contrôler les fichiers touchés. Cursor Desktop reste hors du plan actif. Windows 10 reste couvert par les retours utilisateurs.

@@ -57,6 +57,8 @@ Dans **Optimisation → Workflow · Métadonnées par lot v1**, sélectionnez le
 
 ## Développer et vérifier
 
+Pour suivre une intervention, ouvrez Codex dans le dépôt approuvé et demandez à AgentBridge de créer un relevé du sous-dossier concerné, par exemple `agentbridge/` ou `docs/`. À la reprise, demandez les différences si vous voulez les chemins ou les compteurs si seuls les nombres sont utiles. La comparaison actualise la référence. Utilisez les diffs Git et les tests pour vérifier le contenu du changement.
+
 Dans PowerShell, à la racine du projet, avec Python 3.12 et `uv` installés.
 
 ```powershell

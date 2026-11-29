@@ -28,11 +28,30 @@ Le binaire Windows 1.0.0 a été testé dans Codex App Server sur deux scénario
 | 3 | 3 appels, 24 376 octets | 1 appel, 321 octets | 1 appel, 181 octets |
 | 120 | 3 appels, 24 385 octets | 2 appels, 5 887 octets | 1 appel, 184 octets |
 
-Les compteurs sont exacts et identiques dans les trois vues. Le nombre d’octets porte uniquement sur le texte MCP. Les résultats de tokens ci-dessus comparent les vues complète et différentielle de la 0.1.6. Les tokens de la vue compteurs restent à mesurer.
+Les compteurs sont exacts et identiques dans les trois vues. Le nombre d’octets porte uniquement sur le texte MCP. La section suivante mesure la vue compteurs sur un scénario de développement.
 
 ```powershell
 uv run --locked python packaging\benchmark_snapshots_codex.py --counts --csv mesures\reproduction-vues-codex.csv
 ```
+
+### Compteurs et différences sur le développement d’AgentBridge
+
+Le 29 novembre 2026, le binaire AgentBridge 1.0.0 a comparé trois états Git de son propre dépôt (`e8401c9`, `4d55e6e`, `16a8d3b`). Chaque état a été reproduit dans un dossier temporaire à partir des chemins, des tailles et des identifiants des objets Git. Les fichiers de test contiennent des octets nuls. Leurs dates sont fixées pour que le comparateur distingue les changements de révision. Le premier tour observe 5 ajouts, 3 modifications et 0 suppression. Le second observe 3 ajouts, 15 modifications et 0 suppression. Les compteurs concordent avec les deux diffs Git.
+
+Deux paires de conversations Codex App Server 0.172.0, deux tours par conversation, GPT-6.2-Sol avec effort bas. Les vues alternent `changes`, `counts`, puis `counts`, `changes`. Le modèle reçoit la même demande de trois compteurs à chaque tour. Les huit résultats sont exacts. Le JSONL et SQLite confirment un seul appel mesuré par tour. [CSV des huit tours](mesures/1.0.0-compteurs-developpement-codex.csv).
+
+| Paire | Texte MCP sur deux tours, différences → compteurs | Tokens totaux sur deux tours | Entrée hors cache sur deux tours |
+| --- | ---: | ---: | ---: |
+| 1 | 1 759 → 361 octets | 85 076 → 84 474 (−602, −0,71 %) | 22 081 → 21 710 |
+| 2 | 1 759 → 361 octets | 84 822 → 84 403 (−419, −0,49 %) | 42 908 → 21 918 |
+
+Le texte MCP baisse de 79,5 %. Une reprise des chemins a été vérifiée au SDK après chacun des quatre tours `counts`, sans nouveau parcours du dossier ni tour de modèle. Avec deux reprises, une conversation totalise 2 120 octets et quatre appels. Demander directement les différences fournit les mêmes chemins en 1 759 octets et deux appels. Les tokens sont les totaux déclarés pour le tour entier. Le cache et l’entrée hors cache ont varié entre les paires. Le banc porte sur ces deux transitions, sans mesure du quota, du coût ou de la durée maximale du chat.
+
+```powershell
+uv run --locked python packaging\benchmark_snapshot_turns.py --development --pairs 2 --csv mesures\reproduction-compteurs-codex.csv
+```
+
+Pendant le développement de cette mesure, la connexion AgentBridge de Codex a vérifié les métadonnées de sept fichiers ciblés en un appel groupé. Le binaire 1.0.0 a aussi établi une référence dans le vrai dossier `docs/` du dépôt. Après l’édition du guide, le relevé a trouvé une modification (179 octets) puis le curseur a identifié `guide.md` en un appel (222 octets). Ces deux appels de contrôle ont utilisé une autorisation et une base temporaires.
 
 ### Reprise par client
 
