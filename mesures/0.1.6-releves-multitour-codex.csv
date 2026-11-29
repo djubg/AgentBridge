@@ -1,0 +1,9 @@
+﻿paire;ordre;vue;tour;modèle;fichiers;ajouts;modifications;suppressions;appels;octets_mcp;durée_s;tokens_entrée;tokens_entrée_cache;tokens_entrée_hors_cache;tokens_sortie;tokens_total
+1;1;full;1;gpt-6.2-sol;72;1;2;1;1;7312;5.742;33064;14976;18088;91;33155
+1;1;full;2;gpt-6.2-sol;72;2;4;2;1;7312;6.291;36436;36096;340;101;36537
+1;2;changes;1;gpt-6.2-sol;72;1;2;1;1;367;5.114;30212;28416;1796;63;30275
+1;2;changes;2;gpt-6.2-sol;72;2;4;2;1;551;4.744;30881;30208;673;78;30959
+2;1;changes;1;gpt-6.2-sol;72;1;2;1;1;367;4.365;30219;14976;15243;70;30289
+2;1;changes;2;gpt-6.2-sol;72;2;4;2;1;551;4.079;30904;30208;696;87;30991
+2;2;full;1;gpt-6.2-sol;72;1;2;1;1;7312;4.047;33060;14976;18084;87;33147
+2;2;full;2;gpt-6.2-sol;72;2;4;2;1;7312;4.218;36416;36096;320;89;36505

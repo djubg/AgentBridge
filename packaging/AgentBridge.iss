@@ -5,7 +5,7 @@
 [Setup]
 AppId={{1C048E72-A4F6-4D6C-B1B4-B5E35F40280F}
 AppName=AgentBridge
-AppVersion=0.1.6
+AppVersion=1.0.0
 DefaultDirName={code:InstallDirectory}
 DefaultGroupName=AgentBridge
 DisableProgramGroupPage=yes

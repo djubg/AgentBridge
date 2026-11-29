@@ -24,7 +24,8 @@ def _save(db, client, scope, grant_id, previous_tag, tag, captured, data):
 
 def snapshot_page(store: Store, client: str, root: Path, root_id: int, path: str,
                   view: str, limit: int, cursor: str | None):
-    if view not in ("changes", "full") or not 1 <= limit <= 100:
+    if (view not in ("changes", "full", "counts") or not 1 <= limit <= 100
+            or (view == "counts" and cursor is not None)):
         raise BridgeError("Vue ou taille de page du relevé invalide.")
     parts = relative_parts(path)
     directory = root.joinpath(*parts)
@@ -56,21 +57,28 @@ def snapshot_page(store: Store, client: str, root: Path, root_id: int, path: str
                     counts[change] += 1
                     changes.append({"path": name, "change": change})
             tag = uuid4().hex[:24]
-            data = {"version": 1, "baseline_created": row is None, "items": items, "changes": changes,
+            data = {"version": 1, "folder": "/".join(filter(None, (root.name, *parts))),
+                    "baseline_created": row is None, "items": items, "changes": changes,
                     "counts": counts, "excluded_links": excluded_links, "excluded_names": excluded_names}
             save = partial(_save, client=client, scope=scope, grant_id=grant_id, previous_tag=row["tag"] if row else None,
                            tag=tag, captured=time.time(), data=data)
+
+    summary = {"version": data["version"], "baseline_created": data["baseline_created"],
+               "files": len(data["items"]), "counts": data["counts"]}
+    exclusions = {"excluded_links": data["excluded_links"], "excluded_names": data["excluded_names"]}
+    if view == "counts":
+        return summary | {"changes_cursor": f"c{tag}:0" if data["changes"] else None} | exclusions, save
 
     results = data["changes" if view == "changes" else "items"]
     prefix = f"{view[0]}{tag}:"
     offset = 0
     if cursor is not None:
         index = cursor.removeprefix(prefix)
-        if not cursor.startswith(prefix) or not index.isascii() or not index.isdecimal() or not 1 <= int(index) < len(results):
+        first_offset = 0 if view == "changes" else 1
+        if (not cursor.startswith(prefix) or not index.isascii() or not index.isdecimal()
+                or not first_offset <= int(index) < len(results)):
             raise BridgeError("Curseur de relevé expiré ou vue différente. Recommencez sans curseur.")
         offset = int(index)
     end = offset + limit
-    return {"version": data["version"], "baseline_created": data["baseline_created"], "files": len(data["items"]),
-            "counts": data["counts"], "items": results[offset:end], "total": len(results), "offset": offset,
-            "next_cursor": f"{prefix}{end}" if end < len(results) else None,
-            "excluded_links": data["excluded_links"], "excluded_names": data["excluded_names"]}, save
+    return summary | {"items": results[offset:end], "total": len(results), "offset": offset,
+                      "next_cursor": f"{prefix}{end}" if end < len(results) else None} | exclusions, save

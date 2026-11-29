@@ -12,7 +12,7 @@ from . import __version__
 from .benchmark import demo_folder, run_benchmark
 from .connection import client_config_status, config_snippet, connect_codex, detect_clients, disconnect_codex
 from .probe import probe_local
-from .reporting import export_benchmark, export_tasks
+from .reporting import export_benchmark, export_snapshot, export_tasks, list_snapshots
 from .store import CLIENTS, BridgeError, Store, auto_workspace_setting
 
 BG = "#0d131b"
@@ -211,9 +211,12 @@ class App:
         self.detail.pack(anchor="w", pady=(0, 5))
         ttk.Label(page, text="Tokens, coût API, abonnement, quota et temps économisé en session : indisponibles via MCP.",
                   style="Muted.TLabel", wraplength=660).pack(anchor="w", pady=(0, 13))
-        ttk.Button(page, text="Exporter les tâches (CSV)…",
+        exports = ttk.Frame(page)
+        exports.pack(anchor="w", pady=(0, 11))
+        ttk.Button(exports, text="Exporter les tâches (CSV)…",
                    command=lambda: self.save_csv("agentbridge-taches.csv", export_tasks, self.store)).pack(
-            anchor="w", pady=(0, 11))
+            side="left", padx=(0, 6))
+        ttk.Button(exports, text="Exporter un relevé (CSV)…", command=self.choose_snapshot).pack(side="left")
         ttk.Label(page, text="Appels récents", style="Heading.TLabel").pack(anchor="w")
         self.activity = self.table(page, (("at", "Heure", 75), ("client", "Application", 110), ("tool", "Outil", 147),
                                           ("ok", "Résultat", 70), ("ms", "Durée", 65), ("bytes", "Octets", 70)))
@@ -524,7 +527,52 @@ class App:
         if self.benchmark_report is not None:
             self.save_csv("agentbridge-banc.csv", export_benchmark, self.benchmark_report)
 
-    def save_csv(self, filename, exporter, data):
+    def choose_snapshot(self):
+        try:
+            snapshots = list_snapshots(self.store)
+        except sqlite3.Error as exc:
+            self.banner.set(f"Lecture des relevés impossible · {exc}")
+            return
+        if not snapshots:
+            self.banner.set("Aucun relevé à exporter. Demandez d’abord à l’agent de relever un dossier.")
+            return
+
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Exporter un relevé")
+        dialog.transient(self.root)
+        panel = ttk.Frame(dialog, padding=16)
+        panel.pack(fill="both", expand=True)
+        labels = []
+        for index, snapshot in enumerate(snapshots, 1):
+            client = CLIENTS[snapshot["client"]]
+            folder = snapshot["folder"]
+            if not folder:
+                path = snapshot["grant_path"]
+                folder = f"Autorisation {Path(path).name}" if path else "Dossier de session"
+            stamp = datetime.fromtimestamp(snapshot["captured"]).strftime("%Y-%m-%d %H:%M:%S")
+            labels.append(f"{index}. {client} · {stamp} · {folder}")
+        ttk.Label(panel, text="Relevé").pack(anchor="w")
+        selection = ttk.Combobox(panel, state="readonly", values=labels, width=66)
+        selection.current(0)
+        selection.pack(fill="x", pady=(2, 10))
+        ttk.Label(panel, text="Vue du relevé").pack(anchor="w")
+        view = ttk.Combobox(panel, state="readonly", values=("Différences", "Relevé complet"))
+        view.current(0)
+        view.pack(anchor="w", pady=(2, 10))
+
+        def save():
+            row = snapshots[selection.current()]
+            mode = ("changes", "full")[view.current()]
+            dialog.destroy()
+            self.save_csv("agentbridge-releve.csv", export_snapshot, self.store, row["client"], row["tag"], mode)
+
+        ttk.Button(panel, text="Choisir le fichier CSV…", style="Accent.TButton", command=save).pack(anchor="e")
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        dialog.wait_visibility()
+        dialog.grab_set()
+        selection.focus_set()
+
+    def save_csv(self, filename, exporter, *data):
         if self.export_job is not None:
             self.banner.set("Un export est en cours.")
             return
@@ -533,7 +581,7 @@ class App:
                                             filetypes=[("CSV", "*.csv")])
         if path:
             self.banner.set("Export CSV en cours…")
-            self.export_job = self.executor.submit(exporter, data, Path(path))
+            self.export_job = self.executor.submit(exporter, *data, Path(path))
 
     def show_export_result(self):
         future, self.export_job = self.export_job, None

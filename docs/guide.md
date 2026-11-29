@@ -20,6 +20,13 @@ Pour le parcours par extension, dans **Paramètres → Application de bureau →
 
 Le profil **Claude Desktop** utilise la base locale d’AgentBridge. Le mode Chat testé dans Claude Desktop 6.28899.6 ne fournit pas de dossiers de session via `roots/list`. Pour lui donner accès aux métadonnées d’un dossier, autorisez ce dossier pour Claude Desktop depuis **Sécurité**. Pour régénérer l’extension depuis le paquet Windows compilé, exécutez `py -3.12 packaging\build_claude.py`.
 
+| Client | Raccordement par le Setup | Accès au dossier et couverture |
+| --- | --- | --- |
+| Codex | Vérifié dans un profil Windows isolé | Reprise vérifiée dans deux chats du même dossier déjà approuvé, sans autorisation manuelle. Le dossier non approuvé reste inaccessible. |
+| Claude Desktop | Écriture du profil MSIX vérifiée et démarrage natif du MCP confirmé en mode Chat | Autorisation AgentBridge par dossier. La reprise a été vérifiée sur le profil Claude avec le SDK MCP. |
+| Cursor CLI | Écriture de la configuration vérifiée | Découverte des outils après approbation validée en 0.1.2. Reprise vérifiée au SDK avec autorisation manuelle sur le profil Cursor. |
+| Autre hôte MCP stdio | Raccordement à partir de la configuration du client | L’accès automatique requiert les dossiers de session annoncés par l’hôte. Les résultats dépendent du client. |
+
 ## Données, permissions et mesures
 
 - Le transport MCP est `stdio`, au travers des flux du processus enfant. Les chemins transmis aux outils sont relatifs à un dossier autorisé. Les lecteurs réseau, liens, jonctions et noms Windows ambigus sont exclus. Le serveur ne lit aucun contenu de fichier. Les profils sont dérivés de la commande de lancement et partagent le compte Windows courant. Tout processus qui utilise déjà ce compte conserve les permissions que Windows lui accorde.
@@ -36,9 +43,11 @@ Dans **Tableau de bord**, **Exporter les tâches (CSV)…** produit une ligne pa
 
 ### Suivre les changements d’un dossier
 
-Demandez à votre agent de relever les changements d’un dossier autorisé. `compare_metadata` établit la référence au premier appel. Les appels suivants renvoient les fichiers ajoutés, modifiés et supprimés, puis avancent la référence. `view="full"` relit le dernier relevé complet. Utilisez `next_cursor` avec les mêmes paramètres pour lire la suite avant de lancer une autre comparaison.
+Demandez à votre agent de relever les changements d’un dossier autorisé. `compare_metadata` établit la référence au premier appel. Les appels suivants renvoient les fichiers ajoutés, modifiés et supprimés, puis avancent la référence. `view="counts"` actualise le relevé et renvoie seulement les compteurs. Son `changes_cursor` permet de reprendre les détails avec `view="changes"` sans nouveau parcours. `view="full"` relit le dernier relevé complet. Utilisez `next_cursor` avec les mêmes paramètres pour lire la suite avant de lancer une autre comparaison.
 
-Le format v1 conserve les chemins relatifs, tailles, dates de modification et différences dans SQLite. Les relevés persistent entre sessions, avec un maximum de 16 dossiers ou sous-dossiers par profil. **Effacer l’historique** les efface. Retirer un dossier autorisé efface ses relevés. Le comparateur parcourt les fichiers sans lire leur contenu. Un renommage apparaît comme une suppression et un ajout. Un changement de contenu qui conserve la même taille et la même date de modification peut échapper à la comparaison.
+Le format v1 conserve les chemins relatifs, tailles, dates de modification et différences dans SQLite. La liste d’export affiche un libellé local du dossier pour les nouveaux relevés. Les relevés persistent entre sessions, avec un maximum de 16 dossiers ou sous-dossiers par profil. **Effacer l’historique** les efface. Retirer un dossier autorisé efface ses relevés. Le comparateur parcourt les fichiers sans lire leur contenu. Un renommage apparaît comme une suppression et un ajout. Un changement de contenu qui conserve la même taille et la même date de modification peut échapper à la comparaison.
+
+Dans **Tableau de bord → Exporter un relevé (CSV)…**, choisissez le relevé puis **Différences** ou **Relevé complet**. Les différences contiennent les chemins relatifs et les catégories `added`, `modified` et `removed`. Le relevé complet contient les chemins relatifs, tailles et dates UTC. Les noms que certains tableurs pourraient traiter comme des formules commencent par une apostrophe dans le CSV.
 
 Les mesures dans Codex couvrent les appels et la taille des réponses lorsque seul le détail des changements est nécessaire. [Banc reproductible et résultats](../RAPPORT.md#relevé-différentiel-et-relevé-complet-dans-codex).
 
@@ -78,11 +87,11 @@ py -3.12 packaging\smoke_test.py
 Pour construire dans un dossier versionné pendant qu’un autre paquet est ouvert, donnez la même destination à PyInstaller et à Inno Setup.
 
 ```powershell
-$releasePath = Join-Path $PWD.ProviderPath 'dist\0.1.6'
-uv run --locked --group build python -m PyInstaller --noconfirm --workpath build\0.1.6 --distpath $releasePath packaging\AgentBridge.spec
+$releasePath = Join-Path $PWD.ProviderPath 'dist\1.0.0'
+uv run --locked --group build python -m PyInstaller --noconfirm --workpath build\1.0.0 --distpath $releasePath packaging\AgentBridge.spec
 $innoCompiler = 'C:\chemin\vers\ISCC.exe'
 & $innoCompiler '-q' "-dBuildOutput=$releasePath" 'packaging\AgentBridge.iss'
-py -3.12 packaging\smoke_test.py --setup dist\0.1.6\AgentBridge-Setup-x64.exe
+py -3.12 packaging\smoke_test.py --setup dist\1.0.0\AgentBridge-Setup-x64.exe
 ```
 
 | Fichier | Responsabilité |

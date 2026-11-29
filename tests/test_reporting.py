@@ -6,7 +6,8 @@ import unittest
 from unittest.mock import patch
 
 from agentbridge.benchmark import run_benchmark
-from agentbridge.reporting import export_benchmark, export_tasks
+from agentbridge.engine import Engine
+from agentbridge.reporting import _check_destination, export_benchmark, export_snapshot, export_tasks, list_snapshots
 from agentbridge.store import Store
 
 
@@ -103,6 +104,71 @@ class ReportingTests(unittest.TestCase):
                 export_tasks(self.store, self.output)
         self.assertEqual(self.output.read_bytes(), b"previous report")
         self.assertEqual(list(self.folder.glob(".agentbridge-*.tmp")), [])
+
+    def test_exports_one_saved_snapshot_and_its_changes(self):
+        folder = self.folder / "workspace"
+        scope = folder / "notes"
+        scope.mkdir(parents=True)
+        (scope / "gone.csv").touch()
+        (scope / "changed.csv").touch()
+        grant = self.store.grant("claude", folder)
+        engine = Engine(self.store, "claude")
+        arguments = {"root_id": grant, "path": "notes", "view": "changes", "limit": 100, "cursor": None}
+        self.assertTrue(engine.call("compare_metadata", **arguments).ok)
+        (legacy,) = list_snapshots(self.store)
+        with self.store.connection() as db:
+            db.execute("UPDATE snapshots SET data=json_remove(data, '$.folder')")
+        self.assertIsNone(list_snapshots(self.store)[0]["folder"])
+        self.assertEqual(export_snapshot(self.store, "claude", legacy["tag"], "full", self.output), 2)
+
+        (scope / "gone.csv").unlink()
+        (scope / "changed.csv").write_bytes(b"changed")
+        (scope / "new.csv").touch()
+        self.assertTrue(engine.call("compare_metadata", **arguments).ok)
+        (current,) = list_snapshots(self.store)
+        self.assertEqual(current["folder"], "workspace/notes")
+        with self.assertRaises(ValueError):
+            export_snapshot(self.store, "claude", legacy["tag"], "changes", self.output)
+        with self.assertRaises(ValueError):
+            export_snapshot(self.store, "codex", current["tag"], "changes", self.output)
+
+        self.assertEqual(export_snapshot(self.store, "claude", current["tag"], "changes", self.output), 3)
+        _, changes = self.read_report()
+        self.assertEqual(changes, [
+            {"chemin_relatif": "notes/changed.csv", "changement": "modified"},
+            {"chemin_relatif": "notes/gone.csv", "changement": "removed"},
+            {"chemin_relatif": "notes/new.csv", "changement": "added"},
+        ])
+        self.assertEqual(export_snapshot(self.store, "claude", current["tag"], "full", self.output), 2)
+        self.assertEqual(self.read_report()[1][0]["taille_octets"], "7")
+        self.assertNotIn(str(self.folder), self.output.read_text(encoding="utf-8-sig"))
+
+        previous_csv = self.output.read_bytes()
+
+        def revoke_before_publish(path, database):
+            _check_destination(path, database)
+            if list(self.folder.glob(".agentbridge-*.tmp")):
+                self.store.revoke(grant)
+
+        with patch("agentbridge.reporting._check_destination", side_effect=revoke_before_publish):
+            with self.assertRaises(ValueError):
+                export_snapshot(self.store, "claude", current["tag"], "changes", self.output)
+        self.assertEqual(self.output.read_bytes(), previous_csv)
+        self.assertEqual(list_snapshots(self.store), [])
+        with self.assertRaises(ValueError):
+            export_snapshot(self.store, "claude", current["tag"], "full", self.output)
+
+    def test_csv_does_not_run_a_filename_as_a_formula(self):
+        folder = self.folder / "workspace"
+        folder.mkdir()
+        (folder / "=1+1.csv").touch()
+        grant = self.store.grant("codex", folder)
+        result = Engine(self.store, "codex").call("compare_metadata", root_id=grant, path=".", view="full",
+                                                  limit=100, cursor=None)
+        self.assertTrue(result.ok)
+        (snapshot,) = list_snapshots(self.store)
+        export_snapshot(self.store, "codex", snapshot["tag"], "full", self.output)
+        self.assertEqual(self.read_report()[1][0]["chemin_relatif"], "'=1+1.csv")
 
 
 if __name__ == "__main__":

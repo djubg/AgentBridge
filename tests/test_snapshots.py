@@ -80,3 +80,32 @@ class SnapshotTests(unittest.TestCase):
             self.assertFalse(result.ok)
             with store.connection() as db:
                 self.assertEqual(db.execute("SELECT count(*) FROM snapshots").fetchone()[0], 0)
+
+    def test_counts_can_resume_details_without_rescanning(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            folder = base / "files"
+            folder.mkdir()
+            store = Store(base / "state.sqlite3")
+            root = store.grant("codex", folder)
+            engine = Engine(store, "codex")
+
+            def compare(view, cursor=None):
+                return engine.call("compare_metadata", root_id=root, path=".", view=view, limit=1, cursor=cursor)
+
+            baseline = compare("counts").data
+            self.assertTrue(baseline["baseline_created"])
+            self.assertIsNone(baseline["changes_cursor"])
+            (folder / "added.txt").touch()
+            (folder / "second.txt").touch()
+            counts = compare("counts").data
+            self.assertEqual(counts["counts"], {"added": 2, "modified": 0, "removed": 0})
+            self.assertNotIn("items", counts)
+            self.assertFalse(compare("counts", counts["changes_cursor"]).ok)
+            (folder / "future.txt").touch()
+            first = compare("changes", counts["changes_cursor"]).data
+            self.assertEqual(first["items"], [{"path": "added.txt", "change": "added"}])
+            self.assertEqual(compare("changes", first["next_cursor"]).data["items"],
+                             [{"path": "second.txt", "change": "added"}])
+            self.assertEqual(compare("changes").data["items"], [{"path": "future.txt", "change": "added"}])
+            self.assertFalse(compare("changes", counts["changes_cursor"]).ok)

@@ -1,4 +1,4 @@
-"""Comparer les deux vues d’un relevé AgentBridge dans Codex App Server, sans modèle."""
+"""Comparer les vues d’un relevé AgentBridge dans Codex App Server, sans modèle."""
 
 import argparse
 import asyncio
@@ -44,7 +44,7 @@ def observed_metadata(paths: list[Path]) -> list[dict]:
     return entries
 
 
-async def measure(codex: str, binary: Path, base: Path) -> list[tuple]:
+async def measure(codex: str, binary: Path, base: Path, include_counts: bool) -> list[tuple]:
     home = base / "profile"
     folder = base / "releves"
     home.mkdir()
@@ -97,26 +97,28 @@ async def measure(codex: str, binary: Path, base: Path) -> list[tuple]:
         await request("initialized", notification=True)
         thread = (await request("thread/start", {"cwd": str(folder), "ephemeral": True}))["thread"]["id"]
 
-        async def read_view(view, expected, counts, *, baseline=False):
-            cursor = None
+        async def read_page(view, cursor):
+            result = await request("mcpServer/tool/call", {
+                "threadId": thread, "server": SERVER_NAME, "tool": "compare_metadata",
+                "arguments": {"root_id": root_id, "view": view, "limit": LIMIT, "cursor": cursor},
+            })
+            content = result["content"]
+            check(not result.get("isError") and len(content) == 1 and content[0].get("type") == "text",
+                  f"Réponse MCP inattendue pour la vue {view}.")
+            payload = content[0]["text"]
+            return json.loads(payload), len(payload.encode("utf-8"))
+
+        async def read_view(view, expected, counts, *, baseline=False, cursor=None):
             calls = size = 0
             for offset in range(0, max(1, len(expected)), LIMIT):
-                result = await request("mcpServer/tool/call", {
-                    "threadId": thread, "server": SERVER_NAME, "tool": "compare_metadata",
-                    "arguments": {"root_id": root_id, "view": view, "limit": LIMIT, "cursor": cursor},
-                })
-                content = result["content"]
-                check(not result.get("isError") and len(content) == 1 and content[0].get("type") == "text",
-                      f"Réponse MCP inattendue pour la vue {view}.")
-                payload = content[0]["text"]
-                page = json.loads(payload)
+                page, length = await read_page(view, cursor)
                 cursor = page["next_cursor"]
                 check(page["items"] == expected[offset:offset + LIMIT] and page["offset"] == offset
                       and page["total"] == len(expected) and page["files"] == FILES and page["counts"] == counts
                       and page["baseline_created"] == baseline and page["excluded_links"] == page["excluded_names"] == 0
                       and bool(cursor) == (offset + LIMIT < len(expected)), f"Page inattendue pour la vue {view}.")
                 calls += 1
-                size += len(payload.encode("utf-8"))
+                size += length
             return calls, size
 
         rows = []
@@ -135,13 +137,22 @@ async def measure(codex: str, binary: Path, base: Path) -> list[tuple]:
                                   for change, items in (("added", added), ("modified", modified), ("removed", removed))
                                   for path in items), key=lambda item: item["path"])
                 counts = dict(added=changed_count, modified=changed_count, removed=changed_count)
-                for view, expected in (("changes", changes), ("full", observed_metadata(paths))):
-                    metrics = await read_view(view, expected, counts)
-                    rows.append((scenario, trial, FILES, changed_count, changed_count, changed_count, view, *metrics))
+                trial_start = len(rows)
+                identity = (scenario, trial, FILES, changed_count, changed_count, changed_count)
+                cursor = None
+                if include_counts:
+                    page, size = await read_page("counts", None)
+                    cursor = page["changes_cursor"]
+                    check(page["counts"] == counts and page["files"] == FILES and not page["baseline_created"]
+                          and page["excluded_links"] == page["excluded_names"] == 0
+                          and cursor and "items" not in page, "Compteurs de changements incorrects.")
+                    rows.append((*identity, "counts", 1, size))
+                rows.append((*identity, "changes", *await read_view("changes", changes, counts, cursor=cursor)))
+                rows.append((*identity, "full", *await read_view("full", observed_metadata(paths), counts)))
                 journal = [(row["tool"], row["ok"], row["bytes"]) for row in reversed(store.recent_calls())]
-                check(len(journal) == 1 + sum(row[-2] for row in rows[-2:])
+                check(len(journal) == 1 + sum(row[-2] for row in rows[trial_start:])
                       and all(tool == "compare_metadata" and ok for tool, ok, _ in journal)
-                      and sum(size for _, _, size in journal[1:]) == sum(row[-1] for row in rows[-2:]),
+                      and sum(size for _, _, size in journal[1:]) == sum(row[-1] for row in rows[trial_start:]),
                       "Les appels mesurés et le journal SQLite divergent.")
                 for path in paths:
                     path.unlink()
@@ -159,6 +170,7 @@ async def measure(codex: str, binary: Path, base: Path) -> list[tuple]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--csv", required=True, type=Path, help="CSV de sortie, sans chemins ni contenu")
+    parser.add_argument("--counts", action="store_true", help="mesurer aussi les compteurs et reprendre leur curseur")
     args = parser.parse_args()
     codex = _codex_executable()
     binary = PROJECT / "dist" / __version__ / "AgentBridge" / "AgentBridgeMcp.exe"
@@ -170,7 +182,7 @@ def main() -> None:
         version = subprocess.check_output([str(binary), "--version"], timeout=10).decode().strip()
         check(version == __version__, "La version du binaire diffère de la version du projet.")
         with TemporaryDirectory(prefix="agentbridge-snapshot-bench-") as directory:
-            rows = asyncio.run(measure(codex, binary, Path(directory)))
+            rows = asyncio.run(measure(codex, binary, Path(directory), args.counts))
         _write_csv(args.csv, COLUMNS, rows)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(1, f"{error}\n")

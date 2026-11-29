@@ -178,11 +178,14 @@ def server_for(engine: Engine) -> FastMCP:
         return await call_files(ctx, "run_workflow", root_id=root_id, paths=paths, task_id=task_id)
 
     @mcp.tool(annotations=journal, structured_output=False)
-    async def compare_metadata(ctx: Context, root_id: int, path: Relative = ".", view: Literal["changes", "full"] = "changes",
+    async def compare_metadata(ctx: Context, root_id: int, path: Relative = ".",
+                               view: Literal["changes", "full", "counts"] = "changes",
                                limit: PageSize = 30, cursor: Cursor | None = None, task_id: TaskId | None = None) -> CallToolResult:
         """Compare le dossier au dernier relevé local et l’actualise. Le premier appel crée la référence.
 
-        Utilise view=full pour lire le relevé complet. Passe next_cursor avec la même vue pour lire la suite.
+        Utilise changes pour les chemins modifiés, counts pour leurs seuls nombres, full pour le dernier relevé complet.
+        Avec counts, changes_cursor permet de lire les détails via changes, sans relancer le parcours.
+        Passe next_cursor avec la même vue pour lire la suite.
         """
         return await call_files(ctx, "compare_metadata", root_id=root_id, path=path, view=view, limit=limit,
                                 cursor=cursor, task_id=task_id)

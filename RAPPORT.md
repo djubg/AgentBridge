@@ -1,5 +1,56 @@
 # Validation d’AgentBridge
 
+## Version 1.0.0 — Reprise de dossier et distribution
+
+### Deux tours successifs dans Codex
+
+Le 29 novembre 2026, quatre conversations éphémères ont effectué deux tours chacune avec Codex App Server 0.172.0 et le binaire AgentBridge 0.1.6. Toutes utilisent GPT-6.2-Sol, effort bas et service standard. Chaque conversation repart d’une référence de 72 fichiers fictifs et conserve 72 fichiers après chaque mutation. Le premier tour demande les compteurs après quatre changements, le second après huit. Les consignes sont identiques, à l’exception de l’argument de vue. Ordre des conversations par paire : `full`, `changes`, puis `changes`, `full`. Pour la vue complète, le relevé est mis à jour au SDK avant le tour.
+
+Les huit réponses finales contiennent les trois compteurs attendus. Le journal JSONL de Codex et SQLite confirment un seul appel réussi par tour. La vue complète utilise 7 312 octets par tour. La vue différentielle utilise 367 octets au premier tour et 551 au second, soit **14 624 → 918 octets** par conversation (−93,7 %). [CSV par tour](mesures/0.1.6-releves-multitour-codex.csv).
+
+| Paire | Tokens totaux au tour 1, complet → différentiel | Tokens totaux au tour 2, complet → différentiel | Somme des tokens des deux tours | Entrée hors cache T1 puis T2 |
+| --- | ---: | ---: | ---: | --- |
+| 1 | 33 155 → 30 275 | 36 537 → 30 959 | 69 692 → 61 234 (−12,14 %) | 18 088 → 1 796 puis 340 → 673 |
+| 2 | 33 147 → 30 289 | 36 505 → 30 991 | 69 652 → 61 280 (−12,02 %) | 18 084 → 15 243 puis 320 → 696 |
+
+Les tokens totaux incluent l’entrée en cache et la sortie de chaque tour. La somme inclut donc le contexte repris au tour suivant. L’entrée hors cache augmente au deuxième tour des deux paires. Les chiffres décrivent quatre conversations d’un scénario contrôlé. La durée d’un chat, le quota consommé et le coût n’ont pas été mesurés.
+
+```powershell
+uv run --locked python packaging\benchmark_snapshot_turns.py --pairs 2 --csv mesures\reproduction-multitour-codex.csv
+```
+
+### Compteurs seuls, sans tour de modèle
+
+Le binaire Windows 1.0.0 a été testé dans Codex App Server sur deux scénarios de 240 fichiers fictifs, avec cinq essais par scénario. `view="counts"` actualise le relevé puis renvoie les nombres d’ajouts, modifications et suppressions. Le test réutilise `changes_cursor` pour lire les différences de ce même relevé, puis relit la vue complète. Toutes les pages, les chemins et les octets sont vérifiés contre le dossier et SQLite. [CSV des 30 variantes mesurées](mesures/1.0.0-vues-releves-codex.csv).
+
+| Changements | Vue complète | Différences | Compteurs seuls |
+| --- | ---: | ---: | ---: |
+| 3 | 3 appels, 24 376 octets | 1 appel, 321 octets | 1 appel, 181 octets |
+| 120 | 3 appels, 24 385 octets | 2 appels, 5 887 octets | 1 appel, 184 octets |
+
+Les compteurs sont exacts et identiques dans les trois vues. Le nombre d’octets porte uniquement sur le texte MCP. Les résultats de tokens ci-dessus comparent les vues complète et différentielle de la 0.1.6. Les tokens de la vue compteurs restent à mesurer.
+
+```powershell
+uv run --locked python packaging\benchmark_snapshots_codex.py --counts --csv mesures\reproduction-vues-codex.csv
+```
+
+### Reprise par client
+
+| Client | Validation et limite |
+| --- | --- |
+| Codex App Server 0.172.0 | Deux chats du même dossier approuvé reprennent le relevé sans autorisation AgentBridge ajoutée. Un troisième chat non approuvé reçoit zéro racine. Essai isolé de la 0.1.6 sans modèle, en plus du banc ci-dessus. |
+| Claude Desktop 6.28899.6, mode Chat | Démarrage MCP et absence d’annonce de dossiers déjà vérifiés dans l’application. Au SDK, avec le profil Claude et une autorisation manuelle, trois connexions ont produit la référence puis deux reprises exactes sur 72 fichiers fictifs. Par reprise, un appel par vue, 7 816 → 320 octets. Aucun compteur de tokens comparable validé dans ce mode. |
+| Cursor | Le client CLI 2026.11.22-e9042b2 a découvert les outils de la 0.1.2 après approbation. La reprise a été exercée au SDK avec le profil Cursor 0.1.6, selon les mêmes paramètres et volumes que Claude. Aucun nouveau tour natif Cursor. |
+
+### Export et paquet Windows
+
+| Vérification | Résultat |
+| --- | --- |
+| Export CSV | Les deux vues ont produit des CSV distincts depuis le tableau de bord avec une base temporaire. Les tests vérifient aussi les relevés anciens, les chemins relatifs, les noms interprétables comme formules et la conservation du fichier précédent si le relevé est révoqué pendant l’export. |
+| Cycle Windows 11 x64, build 26300 | Deux cycles standard isolés. Le premier a mis à niveau la 0.1.6 vers la 1.0.0 avec réglages, autorisation, tâche et relevé conservés. Le second a installé directement la 1.0.0. Le serveur a détecté un ajout, une modification et une suppression et repris leurs détails depuis le curseur. Les deux désinstallations ont retiré les fichiers gérés, raccordements, raccourci et entrée Windows, en conservant la base et les entrées tierces. |
+| Distribution | Le Setup x64 en extraction portable expose onze outils et démarre avec zéro autorisation. L’extension Claude contient 1 126 entrées valides et le même serveur par SHA-256. AgentBridge a audité sept fichiers, dont les binaires de 8 096 500 et 8 101 620 octets, le Setup de 22 879 746 octets et le MCPB de 28 973 065 octets. Les 69 tests passent, dont Codex isolé. |
+| Signature | Le Setup du dépôt privé est fourni sans signature Authenticode. Les magasins locaux ne fournissent pas de certificat de signature de code approuvé. La version publie les empreintes SHA-256 du Setup et du MCPB pour vérifier l’intégrité des téléchargements. Une signature reconnue requiert une identité d’éditeur vérifiée auprès d’un service de confiance. [Options Microsoft](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options). |
+
 ## Version 0.1.6 — Diagnostic des dossiers de session
 
 | Vérification sous Windows 11 x64 | Résultat du 28 novembre 2026 |

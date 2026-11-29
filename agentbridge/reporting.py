@@ -1,6 +1,7 @@
 """Exports CSV des mesures locales."""
 
 import csv
+import json
 from datetime import UTC, datetime
 from math import isfinite
 from pathlib import Path
@@ -58,7 +59,7 @@ def _check_destination(destination: Path, database: Path | None) -> None:
         pass
 
 
-def _write_csv(destination: Path, columns, rows, database: Path | None = None) -> int:
+def _write_csv(destination: Path, columns, rows, database: Path | None = None, *, publish=None) -> int:
     _check_destination(destination, database)
     temporary = None
     try:
@@ -69,7 +70,10 @@ def _write_csv(destination: Path, columns, rows, database: Path | None = None) -
             writer.writerow(columns)
             writer.writerows(rows)
         _check_destination(destination, database)
-        temporary.replace(destination)
+        if publish is None:
+            temporary.replace(destination)
+        else:
+            publish(temporary, destination)
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
@@ -112,3 +116,49 @@ def export_benchmark(report: dict, destination: Path) -> int:
             rows.append((label, same_text, *(_number(metrics.get(field)) for _, field in BENCHMARK_FIELDS)))
     columns = ("variante", "résultats_identiques", *(label for label, _ in BENCHMARK_FIELDS))
     return _write_csv(destination, columns, rows)
+
+
+def list_snapshots(store: Store):
+    with store.connection() as db:
+        return db.execute("""
+            SELECT s.client, s.tag, s.captured, json_extract(s.data, '$.folder') AS folder, g.path AS grant_path
+            FROM snapshots s LEFT JOIN grants g ON g.id=s.grant_id AND g.client=s.client
+            ORDER BY s.captured DESC, s.client, s.tag
+        """).fetchall()
+
+
+def export_snapshot(store: Store, client: str, tag: str, view: str, destination: Path) -> int:
+    selection = (client, tag)
+    unavailable = "Ce relevé a été actualisé ou supprimé. Sélectionnez à nouveau un relevé."
+    with store.connection() as db:
+        row = db.execute("SELECT data FROM snapshots WHERE client=? AND tag=?", selection).fetchone()
+    if row is None:
+        raise ValueError(unavailable)
+
+    data = json.loads(row["data"])
+    if view == "full":
+        columns = ("chemin_relatif", "taille_octets", "modification_utc")
+        fields = ("size_bytes", "modified_utc")
+        entries = data["items"]
+    elif view == "changes":
+        columns = ("chemin_relatif", "changement")
+        fields = ("change",)
+        entries = data["changes"]
+    else:
+        raise ValueError("Vue du relevé inconnue.")
+
+    rows = []
+    for entry in entries:
+        path = entry["path"]
+        # Excel may interpret a leading formula character even in a quoted CSV cell.
+        if path.lstrip().startswith(("=", "+", "-", "@")):
+            path = "'" + path
+        rows.append((path, *(entry[field] for field in fields)))
+    def publish(temporary, output):
+        with store.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute("SELECT 1 FROM snapshots WHERE client=? AND tag=?", selection).fetchone():
+                raise ValueError(unavailable)
+            temporary.replace(output)
+
+    return _write_csv(destination, columns, rows, store.path, publish=publish)

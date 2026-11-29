@@ -1,6 +1,6 @@
 [project]
 name = "agentbridge"
-version = "0.1.6"
+version = "1.0.0"
 description = "Pont MCP local pour Windows et mesure des optimisations"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"

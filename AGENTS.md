@@ -67,25 +67,15 @@ Les 55 tests source passent avec le test Codex réel isolé activé. Le profil C
 | Automatisation après installation | Terminée pour Codex, configuration prête pour Claude et Cursor | Un Setup standard a raccordé les trois clients, migré le portable dans Codex et gardé zéro droit permanent. La désinstallation a restauré les réglages antérieurs vérifiés. |
 | Distribution 0.1.4 | Terminée | Setup, bundle portable et MCPB dans `dist/0.1.4`. 61 tests, onze outils et audit de livraison dans Codex. |
 
-### Prochaines missions
+### Bilan de livraison 1.0.0 — 29 novembre 2026
 
 | Priorité | Type | Mission | Statut | Critère de fin |
 | --- | --- | --- | --- | --- |
-| 1 | Validation | Vérifier les dossiers de travail dans Claude Desktop | Terminée | Claude Desktop 6.28899.6 lance le serveur et liste ses outils. Le client n’annonce pas `roots` et répond `-32601` à `roots/list` dans le mode Chat testé. |
-| 1 | Correction | Raccorder AgentBridge au profil Claude Desktop actif | Terminée en 0.1.5 | Le Setup cible le profil `Claude-Data` lorsque celui-ci existe. L’installation et la désinstallation isolées préservent le profil historique et les entrées tierces. 63 tests passent. |
-| 2 | Amélioration | Expliquer l’accès aux dossiers dans l’écran Connexions | Terminée en 0.1.6 | L’écran distingue l’entrée, les processus, le dernier état des dossiers et le nombre d’autorisations manuelles. Le cas Claude Desktop est vérifié sur le binaire Windows. |
-| 3 | Validation | Mesurer l’intérêt des relevés différentiels dans Codex | Terminée en 0.1.6 | 3 → 1 appels avec 3 changements et 3 → 2 avec 120. Script, CSV et limites dans `RAPPORT.md`. |
-| 4 | Validation | Vérifier l’installation, la mise à niveau et la désinstallation | Terminée en 0.1.6 | Cycle standard vérifié sous Windows 11 x64 et reprise d’un relevé 0.1.5 confirmée. |
-| 4 | Validation | Mesurer la reprise d’un dossier sur plusieurs tours | À faire | Utiliser les mêmes changements et consignes sur plusieurs tours Codex. Mesurer réponses MCP, tokens totaux et hors cache. Répéter dans Claude si l’hôte expose des compteurs comparables. |
-| 5 | Ajout proposé | Exporter un relevé ou ses différences depuis AgentBridge | À arbitrer | Export local à la demande avec chemins relatifs et séparation des ajouts, modifications et suppressions. |
-| 5 | Amélioration proposée | Signer le Setup Windows | À arbitrer | Identifier un mode de signature et vérifier le nom de l’éditeur affiché par Windows sur le paquet signé. |
+| 1 | Mesure | Mesurer la reprise du même dossier sur plusieurs tours Codex | Terminée | Huit tours vérifiés. −12,14 % et −12,02 % de tokens totaux sur les deux paires. Rapport et CSV par tour. |
+| 2 | Amélioration | Réduire les réponses de métadonnées | Terminée | Vue compteurs et curseur pour reprendre les chemins. Sur 120 changements, 5 887 → 184 octets et 2 → 1 appels lorsque seuls les compteurs sont demandés. |
+| 3 | Compatibilité | Vérifier la reprise et documenter les clients MCP | Terminée avec limites | Reprise automatique entre deux chats Codex. Claude et Cursor vérifiés au SDK avec autorisation manuelle. Limites du mode Chat Claude et couverture Cursor détaillées dans le guide. |
+| 4 | Ajout | Exporter les relevés | Terminé | Deux CSV vérifiés depuis le tableau de bord. Relevé complet et différences exportables, y compris depuis un ancien relevé. |
+| 5 | Distribution | Décider de la signature Windows | Arbitrage terminé | Setup privé sans Authenticode, avec empreintes SHA-256 publiées. La signature reconnue reste tributaire d’un certificat de signature approuvé. |
+| 6 | Livraison | Distribuer la 1.0.0 sur GitHub | Validée | Cycle Windows 0.1.6 → 1.0.0, extraction portable, extension Claude et 69 tests vérifiés. Setup, MCPB et SHA-256 dans la [version privée](https://github.com/djubg/AgentBridge/releases/tag/v1.0.0). |
 
-### Cible proposée pour la 1.0
-
-| Sujet | 0.1.6 disponible | Objectif pour la 1.0 |
-| --- | --- | --- |
-| Installation et mise à niveau | Setup dans les versions GitHub, raccordement automatique des clients détectés et cycle de mise à niveau validé sous Windows 11. | Décider de la signature du Setup avant la diffusion. |
-| Intégrations | Codex peut transmettre le dossier approuvé. Le mode Chat Claude Desktop testé demande une autorisation AgentBridge propre au dossier. | Annoncer une matrice de compatibilité vérifiée par client et rendre explicites les autorisations qui dépendent de l’hôte. Pour Codex, conserver un parcours qui se limite à l’installation pour les dossiers déjà approuvés. |
-| Relevés et mesures | Relevés complets et différentiels via MCP. Les volumes de réponse et les tokens de quatre tours de comparaison sont mesurés dans Codex. | Stabiliser la pagination et la conservation. Décider si l’export local entre dans la 1.0. Mesurer la reprise du même dossier sur plusieurs tours avant d’annoncer un gain de tokens. |
-
-Première action de la phase suivante. Définir un scénario de reprise du même dossier sur plusieurs tours Codex, puis relever les tokens et les réponses MCP par tour. L’export et la signature restent à arbitrer pour la 1.0. Cursor Desktop reste hors du plan actif. Windows 10 reste couvert par les retours utilisateurs.
+Première action de la phase suivante. Comparer la vue compteurs et le relevé différentiel sur un cas réel où seul le nombre de changements est demandé. Relever les tokens, les appels et les reprises de détails. Cursor Desktop reste hors du plan actif. Windows 10 reste couvert par les retours utilisateurs.

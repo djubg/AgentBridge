@@ -16,13 +16,10 @@ Dans Claude Desktop, autorisez le dossier une fois dans **AgentBridge → Sécur
 
 Dans le même dossier et avec le même profil, l’agent peut comparer les changements avec le dernier relevé disponible, y compris depuis un nouveau chat. Pour un inventaire, demandez les chemins seuls si les tailles et les dates ne vous servent pas.
 
+Depuis la 1.0, demandez « combien de fichiers ont changé ? » pour obtenir les compteurs sans renvoyer tous les chemins. Pour garder une copie, ouvrez **Tableau de bord → Exporter un relevé (CSV)…**.
+
 ## Quel effet sur les tokens ?
 
-| Essai Codex | Résultat mesuré |
-| --- | --- |
-| Inventaire de 13 fichiers, chemins seuls | Médiane de **30 901 à 30 358 tokens** par tour sur deux paires (−1,8 %). |
-| Relevé de 72 fichiers avec trois changements | **7 312 à 320 octets** de réponse MCP. Sur deux paires, le total déclaré par Codex a baissé de 10 tokens puis augmenté de 15 617. |
-
-Des réponses plus courtes réduisent les données de fichiers envoyées au chat. Les limites du chat et de l’abonnement restent définies par le fournisseur. L’économie totale dépend du scénario et reste à mesurer dans Claude.
+Dans deux paires de conversations Codex de deux tours, demander les différences a réduit les **tokens totaux d’environ 12 %** sur le dossier de test. Le gain dépend du scénario. Les limites du chat et de l’abonnement restent définies par le fournisseur. [Résultats et limites](RAPPORT.md#deux-tours-successifs-dans-codex).
 
 [Versions](https://github.com/djubg/AgentBridge/releases) · [Guide d’utilisation et de développement](docs/guide.md) · [Résultats et méthode](RAPPORT.md) · [Feuille de route](AGENTS.md)
