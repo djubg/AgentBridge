@@ -94,4 +94,14 @@ The 0.1.1 release audit reduced MCP calls from four to one and total tokens by 3
 | Distribution | Document licensing and check public downloads | Complete | The project uses the MIT license. Verified the repository history and releases for accidental data exposure and attached the upstream sources for pystray and certifi. |
 | Community | Make the repository easier to find and contribute to | Complete | Added GitHub topics, an issue form, contribution guidelines, and a security policy. |
 
-Use the first active item in the [roadmap](ROADMAP.md) to pick up the next phase.
+## 1.1.0 release preparation
+
+| Type | Task | Status | Verified result |
+| --- | --- | --- | --- |
+| Desktop | English interface and French preference | Verified locally | Fresh app profile opened in English. French was selected and appeared after restarting the app. Windows supplies the system-language controls in native dialogs. |
+| Codex | Load the rebuilt and installed MCP server | Verified locally | Checked the executable paths and `--version` for the build, portable installation, and standard installation. In isolated App Server sessions each reported 1.1.0, exposed 11 tools, and returned metadata from the approved AgentBridge folder. |
+| Workflow | Connect Codex, take the first snapshot, and export CSV | Verified locally | Connected from the English UI on Windows 11 using the portable installation and a fresh Codex profile. App Server recorded the five demo files without a model turn. The dashboard exported a full CSV with matching paths, sizes, and UTC timestamps. |
+| Setup | Standard installation and removal on Windows 11 | Verified locally | The clean test profile connected Codex with zero permanent folder grants. Uninstall removed the test binaries, registry entry, and managed Codex connection. The test database was retained and existing client configuration hashes matched. |
+| Development | Source snapshot, diff, and tests | Verified locally | `agentbridge/` before and after snapshots found three changed source files and one addition, plus generated Python caches. Source paths matched Git. 70 tests passed, including live Codex and first snapshot export. |
+
+Next action on the [roadmap](ROADMAP.md) is to publish the prepared 1.1 release, then record the Windows demo.

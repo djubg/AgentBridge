@@ -290,6 +290,10 @@ On November 23, 2026, two ephemeral Codex CLI sessions checked four 0.1.1 releas
 
 Both variants returned the exact on-disk size of all four files. Batching reduced MCP calls by 75%. One pair showed a difference of 30 total tokens (about 0.05%) and 0.222 s. A single pair cannot establish a reproducible gain. The ChatGPT account used for the test provided no cost measurements for these two turns.
 
+## 1.1.0 release verification
+
+The Windows 11 x64 check used one standard install and uninstall in temporary app profiles and one portable Setup run for the desktop workflow. In the portable run, an isolated Codex App Server session wrote a first snapshot of five sample files. The dashboard CSV contained their exact relative paths, sizes, and UTC timestamps. The built, portable, and standard MCP executables each supplied version 1.1.0 and 11 tools in separate Codex sessions. The source suite ran 70 tests with the opt-in Codex case enabled. The checks cover one Windows machine and the specified profiles. They used no model turns and supply no token, cost, or latency comparison.
+
 ## Verified limits
 
 - AgentBridge measures calls to its tools after argument validation. The client may perform other operations outside that scope. The MCP responses omit billing, quota, and token data.

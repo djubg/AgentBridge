@@ -14,6 +14,7 @@ from mcp.types import ErrorData, ListRootsResult, Root
 from agentbridge.store import Store
 from agentbridge.connection import CODEX_HOME_MARKER
 from agentbridge.ui import workspace_detail
+from agentbridge.ui_text import translate
 from agentbridge.workspace import CODEX_SANDBOX_STATE, _file_uri, _protected, _trusted_codex_workspace, client_workspaces
 
 
@@ -23,12 +24,34 @@ PROJECT = Path(__file__).resolve().parents[1]
 class WorkspaceTests(unittest.IsolatedAsyncioTestCase):
     def test_connection_detail_distinguishes_manual_permissions_and_process_states(self):
         options = {"paused": 0, "enabled_claude": 1, "auto_workspace_claude": 1}
-        self.assertIn("Aucun processus MCP actif observé", workspace_detail("claude", options, {}, 0))
-        detail = workspace_detail("claude", options, {"unsupported": 1, "ready": 2}, 1)
+        self.assertIn("No active MCP process observed", workspace_detail("claude", options, {}, 0, tr=translate))
+        observations = {"unsupported": 1, "ready": 2}
+        self.assertIn("2 × Session folders accepted", workspace_detail("claude", options, observations, 1, tr=translate))
+        def french(message):
+            return translate(message, french=True)
+
+        detail = workspace_detail("claude", options, observations, 1, tr=french)
         self.assertIn("1 × Le client n’annonce pas", detail)
         self.assertIn("2 × Dossiers de session acceptés", detail)
         self.assertIn("1 autorisation manuelle", detail)
-        self.assertIn("arrêt d’urgence", workspace_detail("claude", dict(options, paused=1), {"ready": 1}, 0))
+        self.assertIn("arrêt d’urgence", workspace_detail("claude", dict(options, paused=1), {"ready": 1}, 0, tr=french))
+
+    def test_ui_language_migrates_and_persists_without_revising_permissions(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "state.sqlite3"
+            store = Store(path)
+            store.set_option("cache", False)
+            with store.connection() as db:
+                db.execute("DELETE FROM settings WHERE name='ui_french'")
+            upgraded = Store(path)
+            previous = upgraded.settings()
+            self.assertEqual(previous["ui_french"], 0)
+            self.assertEqual(previous["cache"], 0)
+
+            upgraded.set_ui_french(True)
+            self.assertEqual(Store(path).settings(), dict(previous, ui_french=1))
+            upgraded.set_ui_french(False)
+            self.assertEqual(Store(path).settings(), previous)
 
     async def test_sdk_clients_only_gain_current_local_roots_after_opt_in(self):
         with tempfile.TemporaryDirectory(prefix=".workspace-test-", dir=PROJECT) as folder:

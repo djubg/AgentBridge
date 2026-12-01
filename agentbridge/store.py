@@ -76,7 +76,7 @@ class Store:
             profile_defaults = [(setting(client), 0) for setting in (workflow_setting, auto_workspace_setting)
                                 for client in CLIENTS]
             db.executemany("INSERT OR IGNORE INTO settings VALUES (?, ?)",
-                           [*SETTINGS.items(), *profile_defaults, ("revision", 0)])
+                           [*SETTINGS.items(), *profile_defaults, ("revision", 0), ("ui_french", 0)])
 
     @contextmanager
     def connection(self):
@@ -105,6 +105,11 @@ class Store:
         if name not in SETTINGS:
             raise ValueError(name)
         self._update_option(name, enabled)
+
+    def set_ui_french(self, enabled: bool) -> None:
+        # A display preference does not invalidate in-flight MCP operations.
+        with self.connection() as db:
+            db.execute("UPDATE settings SET value=? WHERE name='ui_french'", (enabled,))
 
     def _update_option(self, name: str, enabled: bool) -> None:
         with self.connection() as db:

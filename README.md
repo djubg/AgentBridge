@@ -19,10 +19,10 @@ On the next check, ask for the changed paths or just the number of changes. For 
 | Client | Verified setup |
 | --- | --- |
 | Codex | Automatic access to the approved folder in the tested Windows setup. Snapshots carried over between two chats. |
-| Claude Desktop | The installer configures the tested desktop profile. In Chat mode, approve each folder once in AgentBridge under **Sécurité** (Security). An [MCPB extension](https://github.com/djubg/AgentBridge/releases/latest/download/AgentBridge-Claude.mcpb) is also available. |
+| Claude Desktop | The installer configures the tested desktop profile. In Chat mode, approve each folder once in AgentBridge under **Security**. An [MCPB extension](https://github.com/djubg/AgentBridge/releases/latest/download/AgentBridge-Claude.mcpb) is also available. |
 | Cursor CLI | Tool discovery verified after client approval in 0.1.2. Snapshot resumption tested separately through the MCP SDK. |
 
-The installer offers English and French. The 1.0.0 desktop interface is in French. Installation and upgrades were verified on Windows 11 x64. The installer is unsigned and its SHA-256 checksum is published with the release.
+The installer and desktop interface offer English and French. Choose **Français** under **Language** and reopen AgentBridge to apply it. The installer is unsigned. Its SHA-256 checksum is included in the release downloads.
 
 ## Measured in Codex
 

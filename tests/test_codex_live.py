@@ -1,6 +1,7 @@
 """Opt-in smoke test against the installed Codex app server, using an isolated profile."""
 
 import asyncio
+import csv
 import json
 import os
 import subprocess
@@ -11,6 +12,7 @@ import unittest
 from pathlib import Path
 
 from agentbridge.connection import CODEX_HOME_MARKER, SERVER_NAME, _codex_executable
+from agentbridge.reporting import export_snapshot, list_snapshots
 from agentbridge.store import Store
 
 
@@ -129,8 +131,17 @@ class CodexLiveTests(unittest.IsolatedAsyncioTestCase):
                 self.assertLess(roots[0]["id"], 0)
                 search = await call(6, thread, "search_files", root_id=roots[0]["id"], pattern="*.csv", view="paths")
                 self.assertEqual(search["items"], ["sample.csv"])
-                other = await request(7, "thread/start", {"cwd": str(untrusted), "ephemeral": True})
-                self.assertEqual((await call(8, other, "allowed_roots"))["roots"], [])
+                baseline = await call(7, thread, "compare_metadata", root_id=roots[0]["id"], view="counts")
+                self.assertTrue(baseline["baseline_created"])
+                self.assertEqual(baseline["files"], 1)
+                (snapshot,) = list_snapshots(store)
+                csv_path = area / "snapshot.csv"
+                self.assertEqual(export_snapshot(store, "codex", snapshot["tag"], "full", csv_path), 1)
+                with csv_path.open(encoding="utf-8-sig", newline="") as stream:
+                    (row,) = csv.DictReader(stream, delimiter=";")
+                self.assertEqual((row["chemin_relatif"], row["taille_octets"]), ("sample.csv", "3"))
+                other = await request(8, "thread/start", {"cwd": str(untrusted), "ephemeral": True})
+                self.assertEqual((await call(9, other, "allowed_roots"))["roots"], [])
                 self.assertEqual(store.grants("codex"), [])
             finally:
                 process.stdin.close()

@@ -2,7 +2,7 @@
 
 AgentBridge is distributed under the [MIT License](LICENSE). Bundled components keep their own licenses and copyright notices. The Windows setup and Claude extension include license files under `_internal/licenses`.
 
-The [1.0.0](https://github.com/djubg/AgentBridge/releases/tag/v1.0.0) and [0.1.6](https://github.com/djubg/AgentBridge/releases/tag/v0.1.6) release pages provide the corresponding AgentBridge source archive, build scripts, and lockfile alongside these upstream source archives and the compiled downloads. The MIT license attached to both releases applies to the AgentBridge source in both tags.
+The [1.1.0](https://github.com/djubg/AgentBridge/releases/tag/v1.1.0), [1.0.0](https://github.com/djubg/AgentBridge/releases/tag/v1.0.0), and [0.1.6](https://github.com/djubg/AgentBridge/releases/tag/v0.1.6) release pages provide the corresponding AgentBridge source archive, build scripts, and lockfile alongside these upstream source archives and the compiled downloads. The attached MIT license applies to the AgentBridge source for each tag.
 
 | Component | License | Source for these releases |
 | --- | --- | --- |
