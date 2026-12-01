@@ -1,0 +1,105 @@
+name: Windows validation and packages
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: '0.13.4'
+          enable-cache: false
+
+      - name: Run tests
+        run: uv run --locked --python 3.12 python -m unittest discover -s tests -v
+
+      - name: Build and verify Windows packages
+        id: package
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $version = uv run --locked --python 3.12 python -c 'from agentbridge import __version__; print(__version__)'
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Invalid package version: $version"
+          }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
+            throw "Release tag $env:GITHUB_REF_NAME does not match v$version."
+          }
+          if (-not (Get-Content -LiteralPath 'packaging/AgentBridge.iss' | Where-Object { $_ -eq "AppVersion=$version" })) {
+            throw "The Inno Setup version does not match $version."
+          }
+
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          .\build.ps1 -Installer -IsccPath $iscc
+
+          $release = New-Item -ItemType Directory -Path "dist/$version"
+          Move-Item -LiteralPath 'dist/AgentBridge', 'dist/AgentBridge-Setup-x64.exe' -Destination $release.FullName
+          $setup = Join-Path $release.FullName 'AgentBridge-Setup-x64.exe'
+          $server = Join-Path $release.FullName 'AgentBridge/AgentBridgeMcp.exe'
+          if ((& $server --version) -cne $version) {
+            throw "The bundled MCP executable does not report $version."
+          }
+          uv run --locked --python 3.12 python packaging/smoke_test.py --setup $setup
+          uv run --locked --python 3.12 python packaging/build_claude.py
+
+          $assets = @('AgentBridge-Setup-x64.exe', 'AgentBridge-Claude.mcpb')
+          $assets | ForEach-Object {
+            $digest = Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $release.FullName $_)
+            "$($digest.Hash.ToLowerInvariant())  $_"
+          } | Set-Content -Encoding ascii -LiteralPath (Join-Path $release.FullName 'SHA256SUMS.txt')
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Include third-party sources and notices
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        env:
+          PACKAGE_VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $release = "dist/$env:PACKAGE_VERSION"
+          $lock = uv run --locked --python 3.12 python -c 'import json, tomllib; print(json.dumps({p["name"]: p for p in tomllib.load(open("uv.lock", "rb"))["package"] if p["name"] in ("pystray", "certifi")}))' | ConvertFrom-Json
+          if ($lock.pystray.version -ne '0.19.5') {
+            throw 'Update the pystray source archive and checksum for the new locked version.'
+          }
+          $pystrayName = 'pystray-0.19.5-source.tar.gz'
+          $certifi = $lock.certifi.sdist
+          $certifiName = "certifi-$($lock.certifi.version).tar.gz"
+          $sources = @(
+            @{ name = $pystrayName; url = "https://github.com/djubg/AgentBridge/releases/download/v1.1.0/$pystrayName"; sha256 = '2df980e432f349815c8b1e88f910c085c161a17ce7294f73a0e8d7651c5d9bac' },
+            @{ name = $certifiName; url = $certifi.url; sha256 = $certifi.hash -replace '^sha256:', '' }
+          )
+          foreach ($source in $sources) {
+            $archive = Join-Path $release $source.name
+            Invoke-WebRequest -Uri $source.url -OutFile $archive
+            if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne $source.sha256) {
+              throw "Source archive checksum mismatch: $($source.name)"
+            }
+          }
+          Copy-Item -LiteralPath 'LICENSE', 'THIRD_PARTY_NOTICES.md' -Destination $release
+
+      - name: Upload Windows packages
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: AgentBridge-${{ steps.package.outputs.version }}-windows-x64
+          path: |
+            dist/${{ steps.package.outputs.version }}/AgentBridge-Setup-x64.exe
+            dist/${{ steps.package.outputs.version }}/AgentBridge-Claude.mcpb
+            dist/${{ steps.package.outputs.version }}/SHA256SUMS.txt
+            dist/${{ steps.package.outputs.version }}/LICENSE
+            dist/${{ steps.package.outputs.version }}/THIRD_PARTY_NOTICES.md
+            dist/${{ steps.package.outputs.version }}/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
