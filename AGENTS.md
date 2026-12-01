@@ -104,4 +104,12 @@ The 0.1.1 release audit reduced MCP calls from four to one and total tokens by 3
 | Setup | Standard installation and removal on Windows 11 | Verified locally | The clean test profile connected Codex with zero permanent folder grants. Uninstall removed the test binaries, registry entry, and managed Codex connection. The test database was retained and existing client configuration hashes matched. |
 | Development | Source snapshot, diff, and tests | Verified locally | `agentbridge/` before and after snapshots found three changed source files and one addition, plus generated Python caches. Source paths matched Git. 70 tests passed, including live Codex and first snapshot export. |
 
-Next action on the [roadmap](ROADMAP.md) is to publish the prepared 1.1 release, then record the Windows demo.
+### 1.1.0 publication and demonstration
+
+| Type | Task | Status | Verified result |
+| --- | --- | --- | --- |
+| Release | Publish 1.1.0 on GitHub | Complete | The public release points to the bilingual source tag. The seven uploaded assets matched their local SHA-256 digests. The public Setup download matched the verified package. [Release](https://github.com/djubg/AgentBridge/releases/tag/v1.1.0). |
+| Distribution | Validate the Claude extension package | Complete in the SDK | The extracted 1.1.0 server exposed 11 tools with zero folder grants in a fresh test database. |
+| Demo | Record a Windows snapshot across two Codex chats | Complete locally | `dist/1.1.0/AgentBridge-demo.mp4` shows the portable installation, the first snapshot of two files, and one added, modified, and removed file in a second Codex App Server chat. The recording ends on the installed dashboard. |
+
+Next action on the [roadmap](ROADMAP.md) is to track reproducible release feedback in GitHub Issues. Windows build automation is the next engineering task.
