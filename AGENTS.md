@@ -112,4 +112,12 @@ The 0.1.1 release audit reduced MCP calls from four to one and total tokens by 3
 | Distribution | Validate the Claude extension package | Complete in the SDK | The extracted 1.1.0 server exposed 11 tools with zero folder grants in a fresh test database. |
 | Demo | Record a Windows snapshot across two Codex chats | Complete locally | `dist/1.1.0/AgentBridge-demo.mp4` shows the portable installation, the first snapshot of two files, and one added, modified, and removed file in a second Codex App Server chat. The recording ends on the installed dashboard. |
 
-Next action on the [roadmap](ROADMAP.md) is to track reproducible release feedback in GitHub Issues. Windows build automation is the next engineering task.
+## Windows validation and package automation
+
+| Type | Task | Status | Verified result |
+| --- | --- | --- | --- |
+| CI | Test and build on Windows | Verified | The workflow ran on a push to main. 69 tests passed and the opt-in live Codex test was skipped. All 70 tests passed locally with the live test enabled. The packaged MCP server exposed 11 tools after the portable Setup check. [Push run](https://github.com/djubg/AgentBridge/actions/runs/46678994173). |
+| Distribution | Build Setup, Claude MCPB, and SHA-256 files | Verified through manual dispatch | Downloaded the seven files including corresponding sources and notices, and checked both binary digests. The downloaded Setup's 1.1.0 server exposed 11 tools in isolated Codex and read a file in the approved AgentBridge folder. The downloaded MCPB passed the SDK check. [Packaging run](https://github.com/djubg/AgentBridge/actions/runs/46679032978). |
+| Release | Match release tag to package version | Verified locally | The packaging step accepted the matching version and rejected a mismatched tag before building. The first hosted tag run will occur when a new release is tagged. |
+
+Next engineering action on the [roadmap](ROADMAP.md) is to verify additional MCP client workflows and expand the compatibility matrix.

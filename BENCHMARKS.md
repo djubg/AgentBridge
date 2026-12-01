@@ -296,6 +296,10 @@ The Windows 11 x64 check used one standard install and uninstall in temporary ap
 
 The Windows demonstration uses one completed run of the public Setup in portable mode. Two distinct ephemeral Codex App Server chats used the same saved state and explicitly approved sample folder. The first chat recorded two files. After edits in the fixture, the second chat returned one addition, one modification, and one removal. This is a functional demonstration without a model turn.
 
+## Windows workflow verification
+
+One [push run](https://github.com/djubg/AgentBridge/actions/runs/46678994173) and one [manual run](https://github.com/djubg/AgentBridge/actions/runs/46679032978) completed on GitHub's Windows Server 2025 runner. Each passed 69 tests and skipped the opt-in Codex integration test. The local suite passed all 70 tests with Codex enabled. The manual run produced seven downloadable files. The Setup and Claude MCPB matched their SHA-256 sums. One Codex App Server check of the downloaded Setup on Windows 11 discovered 11 tools and read metadata in the approved repository. The downloaded MCPB also exposed 11 tools to the SDK. A local build accepted a matching version tag and rejected a mismatch. The hosted check used manual dispatch for artifact upload and exercised no new release tag. These checks supplied no token or cost measurements.
+
 ## Verified limits
 
 - AgentBridge measures calls to its tools after argument validation. The client may perform other operations outside that scope. The MCP responses omit billing, quota, and token data.
