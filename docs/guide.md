@@ -67,6 +67,8 @@ In **Optimization → Workflow · Batch metadata v1**, select a client profile a
 
 To track a change, open Codex in the approved repository and ask AgentBridge to take a snapshot of the affected subfolder, such as `agentbridge/` or `docs/`. When you resume, ask for differences if you need file names, or counts for a summary. Each comparison advances the baseline. Use Git diffs and tests to verify the code changes.
 
+The [Windows workflow](../.github/workflows/windows.yml) runs the unit suite, builds the installer, and checks its portable extraction and MCP server on pull requests and pushes to `main`. On a matching release tag such as `v1.2.0`, or a manual run, download the Setup, Claude MCPB, `SHA256SUMS.txt`, and corresponding third-party sources from the run's **Artifacts** section. Publishing a GitHub Release is a separate step. The opt-in live Codex test runs locally with an installed Codex CLI.
+
 With Python 3.12 and `uv` installed, run these commands in PowerShell from the project root.
 
 ```powershell
